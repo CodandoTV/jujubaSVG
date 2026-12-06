@@ -1,3 +1,7 @@
+## Unreleased
+
+- Queue commands issued while the SVG page is still loading, so commands executed right after the widget is mounted are no longer dropped and no longer fail with `updateBackgroundColor is not defined`
+
 ## 2.0.1
 
 - Add example/README.md for pub.dev Example tab
