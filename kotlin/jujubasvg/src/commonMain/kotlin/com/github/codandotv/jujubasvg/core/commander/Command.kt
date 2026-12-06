@@ -70,7 +70,12 @@ public sealed class Command {
     ) : Command()
 
     /**
-     * Pass any javascript code you want to build a custom command
+     * Pass any javascript code you want to build a custom command.
+     *
+     * The code is executed verbatim: it is not escaped, validated or wrapped, so
+     * every value interpolated into it becomes part of the script. A value that
+     * comes from outside your code (an API, a CMS, user input) must be escaped
+     * first, or it can execute arbitrary JavaScript inside the WebView.
      */
     public data class CustomCommand(
         val jsCode: String,
