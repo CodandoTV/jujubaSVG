@@ -651,7 +651,7 @@
 <p>If you need to specify a custom command that is not provided by jujubaSVG, you can use <code>CustomCommand</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">The code runs verbatim</p>
-<p><code>CustomCommand</code> sends <code>jsCode</code> to the WebView as-is: jujubaSVG does not escape, validate or wrap it. Every value interpolated into the string becomes part of the script, so a value that comes from an API, a CMS or user input can execute arbitrary JavaScript. Escape interpolated values as JavaScript string literals (for example with <code>jsonEncode</code> in Dart or <code>JsonPrimitive</code> in Kotlin), or prefer one of the typed commands below.</p>
+<p><code>CustomCommand</code> sends <code>jsCode</code> to the WebView as-is: jujubaSVG does not escape, validate or wrap it. Every value interpolated into the string becomes part of the script, so a value that comes from an API, a CMS or user input can execute arbitrary JavaScript. Escape interpolated values as JavaScript string literals: <code>jsonEncode</code> in Dart, or <code>JsonPrimitive</code> in Kotlin after adding <code>org.jetbrains.kotlinx:kotlinx-serialization-json</code> (1.11.0+) to your own dependencies, because jujubaSVG bundles it internally and does not put it on your compile classpath. Alternatively, prefer one of the typed commands below.</p>
 </div>
 <div class="highlight"><pre><span></span><code><span class="c1">// KOTLIN</span>
 <span class="n">jujubaCommander</span><span class="p">.</span><span class="na">execute</span><span class="p">(</span>
