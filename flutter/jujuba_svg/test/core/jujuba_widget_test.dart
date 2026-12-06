@@ -256,6 +256,22 @@ void main() {
     expect(controller.executedJavaScript, ["removeNode('circle_1');"]);
   });
 
+  testWidgets('keeps running queued commands after one fails', (tester) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander);
+
+    commander.execute(RemoveNode(id: 'failing'));
+    commander.execute(RemoveNode(id: 'after'));
+    await tester.pump();
+
+    final controller = platform.controller!;
+    controller.failNextJavaScript = true;
+    controller.simulatePageReady();
+    await tester.pump();
+
+    expect(controller.executedJavaScript, ["removeNode('after');"]);
+  });
+
   testWidgets('times out a stuck command and runs the next one', (
     tester,
   ) async {

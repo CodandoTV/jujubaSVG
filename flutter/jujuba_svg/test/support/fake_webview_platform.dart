@@ -65,6 +65,10 @@ class FakePlatformWebViewController extends PlatformWebViewController {
   /// never complete, so a test can exercise the per-command timeout.
   int hangNextJavaScriptCount = 0;
 
+  /// When true, the next call to [runJavaScriptReturningResult] throws, so a
+  /// test can exercise the widget's error handling.
+  bool failNextJavaScript = false;
+
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
 
@@ -90,6 +94,11 @@ class FakePlatformWebViewController extends PlatformWebViewController {
 
   @override
   Future<Object> runJavaScriptReturningResult(String javaScript) async {
+    if (failNextJavaScript) {
+      failNextJavaScript = false;
+      throw StateError('could not run $javaScript');
+    }
+
     if (hangNextJavaScriptCount > 0) {
       hangNextJavaScriptCount--;
       await Completer<void>().future;
