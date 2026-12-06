@@ -4,6 +4,7 @@
 - Raise the minimum Dart SDK to 3.9 and Flutter to 3.35, required by `webview_flutter_platform_interface` 2.15
 - Add an optional `onPageReady` callback to `JujubaSVGWidget`, invoked once the page can receive commands, so apps can show a loading indicator instead of a blank WebView
 - Add `JujubaCommander.dispose()`, which closes the command stream; calling `execute()` afterwards throws a `StateError`, and the example and docs show where to call it
+- Emit every `JujubaCommander` argument as a JavaScript literal: ids and URLs containing quotes, backslashes or newlines no longer produce invalid JavaScript or allow code injection, `AddRoundedImage` numbers are sent unquoted, and `CustomCommand` is documented as running verbatim
 
 ## 2.0.1
 

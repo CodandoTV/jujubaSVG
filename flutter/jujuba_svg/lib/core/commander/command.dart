@@ -118,7 +118,12 @@ class AddRoundedImage implements Command {
 }
 
 /// You can use CustomCommand to specify your own javascript.
-/// [jsCode] code you want to execute in the webview
+///
+/// The [jsCode] string is executed verbatim: it is not escaped, validated or
+/// wrapped, so every value interpolated into it becomes part of the script.
+/// A value that comes from outside your code (an API, a CMS, user input) must
+/// be escaped first, for example with `jsonEncode`, or it can execute
+/// arbitrary JavaScript inside the WebView.
 class CustomCommand implements Command {
   /// javascript code
   final String jsCode;

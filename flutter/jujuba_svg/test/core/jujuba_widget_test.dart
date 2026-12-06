@@ -68,7 +68,7 @@ void main() {
       await tester.pump();
 
       expect(controller.executedJavaScript, [
-        "updateBackgroundColor('circle_1','#00FF00');",
+        'updateBackgroundColor("circle_1","#00FF00");',
       ]);
     },
   );
@@ -92,9 +92,9 @@ void main() {
     await tester.pump();
 
     expect(controller.executedJavaScript, [
-      "updateBackgroundColor('circle_1','#FFFFFF');",
-      "updateStrokeWidth('circle_1',4);",
-      "removeNode('circle_1');",
+      'updateBackgroundColor("circle_1","#FFFFFF");',
+      'updateStrokeWidth("circle_1",4);',
+      'removeNode("circle_1");',
     ]);
   });
 
@@ -114,14 +114,14 @@ void main() {
     controller.simulatePageFinished();
     await tester.pump();
 
-    expect(controller.executedJavaScript, ["removeNode('circle_1');"]);
+    expect(controller.executedJavaScript, ['removeNode("circle_1");']);
 
     // Both readiness signals are idempotent: the handshake arriving after the
     // page-finished fallback must not replay the queue.
     controller.simulatePageReady();
     await tester.pump();
 
-    expect(controller.executedJavaScript, ["removeNode('circle_1');"]);
+    expect(controller.executedJavaScript, ['removeNode("circle_1");']);
   });
 
   testWidgets('keeps issue order when a command arrives while one is running', (
@@ -149,14 +149,14 @@ void main() {
     controller.releaseNextJavaScript();
     await tester.pump();
 
-    expect(controller.executedJavaScript, ["removeNode('first');"]);
+    expect(controller.executedJavaScript, ['removeNode("first");']);
 
     controller.releaseNextJavaScript();
     await tester.pump();
 
     expect(controller.executedJavaScript, [
-      "removeNode('first');",
-      "removeNode('second');",
+      'removeNode("first");',
+      'removeNode("second");',
     ]);
   });
 
@@ -258,8 +258,8 @@ void main() {
     await tester.pump();
 
     expect(controller.executedJavaScript, hasLength(100));
-    expect(controller.executedJavaScript.first, "removeNode('node_1');");
-    expect(controller.executedJavaScript.last, "removeNode('node_100');");
+    expect(controller.executedJavaScript.first, 'removeNode("node_1");');
+    expect(controller.executedJavaScript.last, 'removeNode("node_100");');
   });
 
   testWidgets('runs queued commands when the page never reports readiness', (
@@ -277,7 +277,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
 
-    expect(controller.executedJavaScript, ["removeNode('circle_1');"]);
+    expect(controller.executedJavaScript, ['removeNode("circle_1");']);
   });
 
   testWidgets('keeps running queued commands after one fails', (tester) async {
@@ -293,7 +293,7 @@ void main() {
     controller.simulatePageReady();
     await tester.pump();
 
-    expect(controller.executedJavaScript, ["removeNode('after');"]);
+    expect(controller.executedJavaScript, ['removeNode("after");']);
   });
 
   testWidgets('times out a stuck command and runs the next one', (
@@ -317,6 +317,6 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
 
-    expect(controller.executedJavaScript, ["removeNode('after');"]);
+    expect(controller.executedJavaScript, ['removeNode("after");']);
   });
 }
