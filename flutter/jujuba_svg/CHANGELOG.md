@@ -5,6 +5,7 @@
 - Add an optional `onPageReady` callback to `JujubaSVGWidget`, invoked once the page can receive commands, so apps can show a loading indicator instead of a blank WebView
 - Add `JujubaCommander.dispose()`, which closes the command stream; calling `execute()` afterwards throws a `StateError`, and the example and docs show where to call it
 - Emit every `JujubaCommander` argument as a JavaScript literal: ids and URLs containing quotes, backslashes or newlines no longer produce invalid JavaScript or allow code injection, `AddRoundedImage` numbers are sent unquoted, and `CustomCommand` is documented as running verbatim
+- `JujubaSVGWidget` now reacts to rebuilds: a different `svgText` reloads the document, a different `commander` moves the command subscription instead of leaving it on the previous one, and `onPageReady` fires once per loaded document, so a loading indicator can follow an SVG switch; commands queued for the replaced SVG are dropped
 
 ## 2.0.1
 

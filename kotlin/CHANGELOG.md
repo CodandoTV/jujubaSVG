@@ -8,6 +8,7 @@ All notable changes to the JujubaSVG Kotlin/Android library.
 
 ### Fixed
 - Emit every `JujubaCommander` argument as a JavaScript literal: ids and URLs containing quotes, backslashes or newlines no longer produce invalid JavaScript or allow code injection, `AddRoundedImage` numbers are sent unquoted, and `CustomCommand` is documented as running verbatim.
+- `JujubaSVG` now reacts to its inputs changing: a different `svgText` or `svgRawRes` rebuilds the WebView document, a different `JujubaCommander` moves the command subscription, and `onElementClick` always runs the latest lambda, so a callback that captures state no longer reports values from the first composition.
 
 ---
 
