@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:jujuba_svg/core/commander/command.dart';
 
@@ -26,7 +27,7 @@ import 'package:jujuba_svg/core/commander/command.dart';
 ///
 /// This will emit:
 /// ```js
-/// updateBackgroundColor('circle_1','#FF0000');
+/// updateBackgroundColor("circle_1","#FF0000");
 /// ```
 ///
 /// The class supports a variety of command types such as:
@@ -93,32 +94,60 @@ class JujubaCommander {
   ///
   /// This method is internal and used by [execute] to transform Dart commands
   /// into JavaScript strings that can be interpreted by the web layer.
-
+  ///
+  /// Every argument is emitted as a JavaScript literal, so a value containing a
+  /// quote, a backslash or a newline stays inside its string instead of breaking
+  /// the command, and numeric arguments are emitted as numbers.
   // ignore_for_file: lines_longer_than_80_chars
   String _convertToJSCode(Command command) {
     switch (command) {
       case UpdateBackgroundColor():
-        return 'updateBackgroundColor(\'${command.id}\',\'${command.colorHex}\');';
+        return _jsCall('updateBackgroundColor', [command.id, command.colorHex]);
       case UpdateStrokeColor():
-        return 'updateStrokeColor(\'${command.id}\',\'${command.colorHex}\');';
+        return _jsCall('updateStrokeColor', [command.id, command.colorHex]);
       case UpdateStrokeWidth():
-        return 'updateStrokeWidth(\'${command.id}\',${command.widthInPx});';
+        return _jsCall('updateStrokeWidth', [command.id, command.widthInPx]);
       case RemoveNode():
-        return 'removeNode(\'${command.id}\');';
+        return _jsCall('removeNode', [command.id]);
       case UpdateRootBackgroundColor():
-        return 'updateRootBackgroundColor(\'${command.colorInHex}\');';
+        return _jsCall('updateRootBackgroundColor', [command.colorInHex]);
       case AddRoundedImage():
-        return 'addRoundedImage('
-            '\'${command.elementId}\','
-            '\'${command.imageId}\','
-            '\'${command.imageUrl}\','
-            '\'${command.widthInPx}\','
-            '\'${command.heightInPx}\','
-            '\'${command.elementPosition.x}\','
-            '\'${command.elementPosition.y}\''
-            ');';
+        return _jsCall('addRoundedImage', [
+          command.elementId,
+          command.imageId,
+          command.imageUrl,
+          command.widthInPx,
+          command.heightInPx,
+          command.elementPosition.x,
+          command.elementPosition.y,
+        ]);
       case CustomCommand():
         return command.jsCode;
     }
   }
+
+  /// Builds a JavaScript call whose arguments are all literals.
+  ///
+  /// [arguments] must contain only [String] and [num] values; see [_jsLiteral].
+  String _jsCall(String function, List<Object> arguments) =>
+      '$function(${arguments.map(_jsLiteral).join(',')});';
+
+  /// Encodes [value] as a JavaScript literal.
+  ///
+  /// Strings go through [jsonEncode], because valid JSON is also valid
+  /// JavaScript: quotes, backslashes and control characters are escaped inside
+  /// the literal, so the value can never terminate the string or become code.
+  ///
+  /// Numbers skip the JSON encoder, which rejects non-finite values. Their
+  /// string form is a valid JavaScript numeric literal (including `NaN` and
+  /// `Infinity`), so a bad coordinate cannot make [execute] throw.
+  String _jsLiteral(Object value) => switch (value) {
+        String() => jsonEncode(value),
+        num() => value.toString(),
+        _ => throw ArgumentError.value(
+            value,
+            'value',
+            'Only String and num command arguments are supported',
+          ),
+      };
 }

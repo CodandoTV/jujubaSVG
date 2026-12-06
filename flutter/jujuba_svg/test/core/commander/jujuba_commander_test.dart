@@ -22,7 +22,7 @@ void main() {
 
     expectLater(
       commander.stream,
-      emits("updateBackgroundColor('node1','#FFFFFF');"),
+      emits('updateBackgroundColor("node1","#FFFFFF");'),
     );
 
     commander.execute(command);
@@ -36,7 +36,7 @@ void main() {
 
     expectLater(
       commander.stream,
-      emits("updateStrokeColor('node2','#000000');"),
+      emits('updateStrokeColor("node2","#000000");'),
     );
 
     commander.execute(command);
@@ -50,7 +50,7 @@ void main() {
 
     expectLater(
       commander.stream,
-      emits("updateStrokeWidth('node3',5);"),
+      emits('updateStrokeWidth("node3",5);'),
     );
 
     commander.execute(command);
@@ -61,7 +61,7 @@ void main() {
 
     expectLater(
       commander.stream,
-      emits("removeNode('node4');"),
+      emits('removeNode("node4");'),
     );
 
     commander.execute(command);
@@ -72,7 +72,7 @@ void main() {
 
     expectLater(
       commander.stream,
-      emits("updateRootBackgroundColor('#ABCDEF');"),
+      emits('updateRootBackgroundColor("#ABCDEF");'),
     );
 
     commander.execute(command);
@@ -102,11 +102,114 @@ void main() {
 
     expectLater(
       commander.stream,
-      emits("addRoundedImage('container','img1','http://example.com/image.png',"
-          "'100','200','50.0','75.0');"),
+      emits('addRoundedImage("container","img1","http://example.com/image.png",'
+          '100,200,50.0,75.0);'),
     );
 
     commander.execute(command);
+  });
+
+  group('argument escaping', () {
+    test('keeps a single quote inside the string literal', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits('updateBackgroundColor("d\'oeste","#FFFFFF");'),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: "d'oeste", colorHex: '#FFFFFF'),
+      );
+
+      await emitted;
+    });
+
+    test('escapes a backslash instead of starting an escape sequence', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits(r'updateBackgroundColor("a\\b","#FFFFFF");'),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: r'a\b', colorHex: '#FFFFFF'),
+      );
+
+      await emitted;
+    });
+
+    test('escapes a newline instead of breaking the statement', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits(r'updateBackgroundColor("line\nbreak","#FFFFFF");'),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: 'line\nbreak', colorHex: '#FFFFFF'),
+      );
+
+      await emitted;
+    });
+
+    test('escapes a double quote inside the literal', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits(r'updateBackgroundColor("he said \"hi\"","#FFFFFF");'),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: 'he said "hi"', colorHex: '#FFFFFF'),
+      );
+
+      await emitted;
+    });
+
+    test('keeps a </script> payload inside the string literal', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits('updateBackgroundColor("</script>","#FFFFFF");'),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: '</script>', colorHex: '#FFFFFF'),
+      );
+
+      await emitted;
+    });
+
+    test('treats an injected payload as data, not code', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits(r'''updateBackgroundColor("x');alert(1);//","#FFFFFF");'''),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: "x');alert(1);//", colorHex: '#FFFFFF'),
+      );
+
+      await emitted;
+    });
+
+    test('escapes an image URL without breaking the call', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits(
+          r'''addRoundedImage("container","img1","https://example.com/it's.png",'''
+          '10,20,0.0,0.0);',
+        ),
+      );
+
+      commander.execute(
+        AddRoundedImage(
+          elementId: 'container',
+          imageId: 'img1',
+          imageUrl: "https://example.com/it's.png",
+          widthInPx: 10,
+          heightInPx: 20,
+          elementPosition: const NodeCoordinate(x: 0, y: 0),
+        ),
+      );
+
+      await emitted;
+    });
   });
 
   group('dispose', () {
@@ -121,7 +224,7 @@ void main() {
     test('delivers a command executed before dispose', () async {
       final emitted = expectLater(
         commander.stream,
-        emits("updateBackgroundColor('node1','#FFFFFF');"),
+        emits('updateBackgroundColor("node1","#FFFFFF");'),
       );
 
       commander.execute(
