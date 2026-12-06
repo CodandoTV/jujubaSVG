@@ -9,7 +9,7 @@
 | Kotlin Library | `kotlin/jujubasvg/` (Compose Multiplatform) |
 | Flutter Package | `flutter/jujuba_svg/` |
 | Kotlin version | 2.4.0 |
-| Dart SDK | ^3.5.0 |
+| Dart SDK | ^3.9.0 |
 | Min Android API | 23 |
 | License | MIT (see `license` file) |
 

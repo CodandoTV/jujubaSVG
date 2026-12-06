@@ -2,8 +2,8 @@
 
 ## Minimum Requirements
 
-- Dart ^3.5.0+
-- Flutter (latest stable)
+- Dart ^3.9.0+
+- Flutter 3.35.0+
 
 ## 1. Add the Dependency
 

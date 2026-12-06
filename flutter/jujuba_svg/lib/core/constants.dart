@@ -15,6 +15,9 @@ const String baseHtml = '''
     </head>
     <body onclick="onClickEvent(event)">
       $htmlSVGMarker
+      <script>
+        $jujubaReadyJS
+      </script>
     </body>
 </html>
 ''';
@@ -37,3 +40,20 @@ function onClickEvent (event) {
 ''';
 
 const jujubaFlutterChannelName = 'JujubaSVGChannel';
+
+/// Message posted by the page through [jujubaFlutterChannelName] once
+/// `base_js.js` has been evaluated and the page is ready to receive commands.
+///
+/// It is a bare token instead of a JSON payload so it can never be confused
+/// with an element click reported from the page.
+const jujubaReadyMessage = '__jujuba_ready__';
+
+/// JavaScript snippet appended to the end of the page body to announce that
+/// the page is ready to receive commands.
+///
+/// It runs after `base_js.js` (inlined in the document head) and after the SVG
+/// markup, so both the JavaScript API and the SVG nodes are available when the
+/// widget starts flushing commands.
+const jujubaReadyJS = '''
+$jujubaFlutterChannelName.postMessage('$jujubaReadyMessage');
+''';

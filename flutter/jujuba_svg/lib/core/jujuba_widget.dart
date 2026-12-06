@@ -29,7 +29,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 ///   svgText: '<svg><circle id="circle1" cx="10" cy="10" r="5" fill="red" /></svg>',
 ///   commander: commander,
 ///   onElementClick: (node) {
-  ///     print('Clicked node: ${node.id} at (${node.elementPosition.x}, ${node.elementPosition.y})');
+///     print('Clicked node: ${node.id} at (${node.elementPosition.x}, ${node.elementPosition.y})');
 ///   },
 /// );
 ///
@@ -46,6 +46,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// - Loads an HTML document containing the provided [svgText].
 /// - Sets up a JavaScript channel ([jujubaFlutterChannelName]) to receive messages from the SVG.
 /// - Forwards Dart-to-JavaScript commands via the [JujubaCommander].
+/// - **Queues** the commands issued before the page is ready and runs them in
+///   the order they were issued, once the page reports it is ready.
+/// - Reports readiness through [onPageReady], so a loading indicator can be
+///   shown until the SVG is actually rendered.
 /// - When an SVG element is clicked, the WebView sends a message back,
 ///   which is parsed into a [NodeInfo] and passed to [onElementClick].
 ///
@@ -57,6 +61,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 ///   as JavaScript calls.
 /// - [onElementClick]: Callback invoked when an SVG element is clicked.
 ///   Receives a [NodeInfo] describing the clicked node.
+/// - [onPageReady]: Optional callback invoked once the page can receive
+///   commands, so a loading indicator can be replaced by the rendered SVG.
 ///
 /// ---
 ///
@@ -73,12 +79,20 @@ class JujubaSVGWidget extends StatefulWidget {
   /// providing a [NodeInfo] object that contains the element’s ID and coordinates.
   final Function(NodeInfo) onElementClick;
 
+  /// Called once the page is ready to receive commands.
+  ///
+  /// Use it to replace a loading indicator with the rendered SVG. It is invoked
+  /// at most once per widget, either when the page reports readiness or when the
+  /// fallback triggers, and never after the widget is disposed.
+  final VoidCallback? onPageReady;
+
   /// Creates a [JujubaSVGWidget].
   const JujubaSVGWidget({
     super.key,
     required this.svgText,
     required this.commander,
     required this.onElementClick,
+    this.onPageReady,
   });
 
   @override
@@ -86,9 +100,40 @@ class JujubaSVGWidget extends StatefulWidget {
 }
 
 class _JujubaWebViewState extends State<JujubaSVGWidget> {
+  /// The path of the JavaScript bridge asset, published by this package.
+  static const _baseJSAssetPath = 'packages/jujuba_svg/js/base_js.js';
+
   late final WebViewController _controller;
 
   StreamSubscription<String>? _streamSubscription = null;
+
+  /// Commands received from [JujubaCommander] that were not sent to the WebView
+  /// yet, in the order they were issued.
+  final List<String> _pendingCommands = <String>[];
+
+  /// Whether the page reported that it can receive JavaScript commands.
+  bool _isPageReady = false;
+
+  /// Whether [_drainCommands] is currently sending queued commands.
+  bool _isDraining = false;
+
+  /// Whether this state was disposed; no WebView calls happen afterwards.
+  bool _isDisposed = false;
+
+  /// Maximum number of commands kept while the page is not ready. When the
+  /// limit is exceeded, the oldest command is dropped.
+  static const _maxPendingCommands = 100;
+
+  /// How long to wait for the page's readiness handshake after the first
+  /// command is queued before running the queue anyway.
+  static const _readinessFallbackTimeout = Duration(seconds: 10);
+
+  /// How long a single command may take before it is logged as timed out and
+  /// the next queued command runs.
+  static const _commandTimeout = Duration(seconds: 10);
+
+  /// Fires when the page takes too long to report readiness.
+  Timer? _readinessTimer;
 
   _JujubaWebViewState();
 
@@ -96,12 +141,6 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   void initState() {
     super.initState();
 
-    _setup();
-  }
-
-  /// Initializes the [WebViewController], sets up JavaScript channels,
-  /// loads the SVG content, and starts listening to [JujubaCommander] commands.
-  Future<void> _setup() async {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel(
@@ -109,39 +148,137 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
         onMessageReceived: (message) => {_processJSMessage(message.message)},
       );
 
-    final svgText = widget.svgText;
-    final baseJS = await AssetHelper.loadAssetContent(
-      'packages/jujuba_svg/js/base_js.js',
+    unawaited(
+      _controller.setNavigationDelegate(
+        NavigationDelegate(onPageFinished: (_) => _markPageReady()),
+      ),
     );
+
+    // Subscribe before the page is loaded, so commands executed right after the
+    // widget is mounted are queued instead of being dropped.
+    _streamSubscription = widget.commander.stream.listen(_enqueueCommand);
+
+    unawaited(_loadHtml());
+  }
+
+  /// Builds the HTML document and loads it into the WebView.
+  Future<void> _loadHtml() async {
+    final svgText = widget.svgText;
+    final baseJS = await AssetHelper.loadAssetContent(_baseJSAssetPath);
+    if (_isDisposed) return;
+
     final completeHtml = baseHtml
         .replaceFirst(htmlBaseJSMarker, baseJS)
         .replaceFirst(htmlSVGMarker, svgText);
 
     await _controller.loadHtmlString(completeHtml);
+  }
 
-    _streamSubscription = widget.commander.stream.listen(
-      (jsCommand) => _runJavascript(jsCommand),
+  /// Queues a command emitted by the [JujubaCommander].
+  ///
+  /// Commands are only sent to the WebView once the page is ready, so commands
+  /// issued while the page is still loading are not lost. The queue is bounded
+  /// and falls back to running after [_readinessFallbackTimeout], so a page
+  /// that never reports readiness cannot withhold commands forever.
+  void _enqueueCommand(String jsCommand) {
+    if (_isDisposed) return;
+
+    if (_pendingCommands.length >= _maxPendingCommands) {
+      _pendingCommands.removeAt(0);
+      debugPrint(
+        'JujubaSVG: dropping the oldest queued command because more than '
+        '$_maxPendingCommands commands are waiting for the page to be ready.',
+      );
+    }
+
+    _pendingCommands.add(jsCommand);
+
+    if (_isPageReady) {
+      unawaited(_drainCommands());
+    } else {
+      _readinessTimer ??= Timer(
+        _readinessFallbackTimeout,
+        _onReadinessTimeout,
+      );
+    }
+  }
+
+  /// Sends every queued command to the WebView, one at a time, in issue order.
+  ///
+  /// Commands that arrive while the queue is being drained are appended to the
+  /// same queue, so they never overtake the ones that were already waiting.
+  Future<void> _drainCommands() async {
+    if (_isDraining) return;
+
+    _isDraining = true;
+    try {
+      while (_pendingCommands.isNotEmpty && !_isDisposed) {
+        await _runJavascript(_pendingCommands.removeAt(0));
+      }
+    } finally {
+      _isDraining = false;
+    }
+  }
+
+  /// Marks the page as ready to receive commands and flushes the queue.
+  ///
+  /// The page announces its readiness by posting [jujubaReadyMessage] through
+  /// the JavaScript channel; [NavigationDelegate.onPageFinished] is used as a
+  /// fallback. Both are idempotent, so [JujubaSVGWidget.onPageReady] is called
+  /// once.
+  void _markPageReady() {
+    if (_isPageReady || _isDisposed) return;
+
+    _isPageReady = true;
+    _readinessTimer?.cancel();
+    _readinessTimer = null;
+
+    try {
+      widget.onPageReady?.call();
+    } catch (error) {
+      debugPrint('JujubaSVG: onPageReady threw: $error');
+    }
+
+    unawaited(_drainCommands());
+  }
+
+  /// Runs the queued commands when the page never reports readiness.
+  void _onReadinessTimeout() {
+    if (_isPageReady || _isDisposed) return;
+
+    debugPrint(
+      'JujubaSVG: the page did not report readiness within '
+      '${_readinessFallbackTimeout.inSeconds}s; running queued commands anyway.',
     );
+    _markPageReady();
   }
 
   /// Runs the provided JavaScript command inside the WebView.
   ///
-  /// This allows dynamic manipulation of the SVG after it is rendered.
+  /// A failing command is logged and does not block the commands behind it.
   Future<void> _runJavascript(String jsCommand) async {
-    final result = await _controller.runJavaScriptReturningResult(
-      jsCommand,
-    );
-    debugPrint(result.toString());
+    try {
+      final result = await _controller
+          .runJavaScriptReturningResult(jsCommand)
+          .timeout(_commandTimeout);
+      debugPrint(result.toString());
+    } catch (error) {
+      debugPrint('JujubaSVG: could not run "$jsCommand": $error');
+    }
   }
 
   /// Handles messages sent from the JavaScript layer.
   ///
-  /// The expected format is a JSON string with keys:
-  /// `id`, `elementX`, `elementY`, `cursorX`, `cursorY`.
-  ///
-  /// Converts the message into a [NodeInfo] instance via [NodeInfo.fromJson]
-  /// and invokes [onElementClick].
+  /// [jujubaReadyMessage] is forwarded to [_markPageReady]. Click messages use
+  /// the JSON format with keys `id`, `elementX`, `elementY`, `cursorX`,
+  /// `cursorY`, are converted into a [NodeInfo] via [NodeInfo.fromJson] and
+  /// invoke [onElementClick].
   void _processJSMessage(String jsMessage) {
+    if (jsMessage == jujubaReadyMessage) {
+      _markPageReady();
+      return;
+    }
+
     try {
       final nodeInfo = NodeInfo.fromJson(jsMessage);
       widget.onElementClick(nodeInfo);
@@ -159,7 +296,19 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _readinessTimer?.cancel();
+    _readinessTimer = null;
+
     _streamSubscription?.cancel();
+
+    if (_pendingCommands.isNotEmpty) {
+      debugPrint(
+        'JujubaSVG: dropping ${_pendingCommands.length} command(s) that were '
+        'not delivered before the widget was disposed.',
+      );
+      _pendingCommands.clear();
+    }
 
     super.dispose();
   }
