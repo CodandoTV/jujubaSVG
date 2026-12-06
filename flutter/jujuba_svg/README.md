@@ -8,26 +8,43 @@ jujubaSVG is a user-friendly library for handling SVG files in Flutter applicati
 
 ## How to use?
 
-Let's say you want to use the library in your `my_beatiful_screen.dart`. You need to 
-initialize the controller:
+Let's say you want to use the library in your `my_beatiful_screen.dart`. You need to
+initialize the controller, and since the commander owns a stream, hold it in a
+`StatefulWidget` so it can be disposed:
 
 ```dart
-class MyBeautifulScreen extends StatelessWidget {
-  final JujubaCommander commander = JujubaCommander();
+class MyBeautifulScreen extends StatefulWidget {
+  const MyBeautifulScreen({super.key});
 
-  //...
+  @override
+  State<MyBeautifulScreen> createState() => _MyBeautifulScreenState();
+}
+
+class _MyBeautifulScreenState extends State<MyBeautifulScreen> {
+  final JujubaCommander commander = JujubaCommander();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        body: JujubaSVGWidget(
-            commander: commander,
-            svgText: svgText,
-            onElementClick: (nodeInfo) => {},
-        ),
-    )
-//...
+      body: JujubaSVGWidget(
+        commander: commander,
+        svgText: svgText,
+        onElementClick: (nodeInfo) {},
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    commander.dispose();
+    super.dispose();
+  }
+}
 ```
+
+`JujubaSVGWidget` never disposes the commander it receives, so `dispose()` stays
+the caller's responsibility. After it runs the stream closes and any later
+`execute()` throws a `StateError`.
 
 The library provides a widget called `JujubaSVGWidget`, there you can the `commander`, `svgText`, and `onElementClick`.
 

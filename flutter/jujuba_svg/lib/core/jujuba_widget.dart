@@ -58,7 +58,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// ### Parameters
 /// - [svgText]: The raw SVG markup to render inside the WebView.
 /// - [commander]: The [JujubaCommander] responsible for dispatching commands
-///   as JavaScript calls.
+///   as JavaScript calls. The widget does not own it: it only cancels its own
+///   subscription when disposed, and never calls [JujubaCommander.dispose].
+///   The caller creates the commander and disposes it when it is no longer
+///   needed.
 /// - [onElementClick]: Callback invoked when an SVG element is clicked.
 ///   Receives a [NodeInfo] describing the clicked node.
 /// - [onPageReady]: Optional callback invoked once the page can receive
