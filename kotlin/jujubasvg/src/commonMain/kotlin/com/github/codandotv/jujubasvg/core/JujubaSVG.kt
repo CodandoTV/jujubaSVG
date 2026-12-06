@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,9 +37,14 @@ fun JujubaSVG(
         mutableStateOf<String?>(null)
     }
 
+    // The handler is remembered once, so it must read the lambda through a
+    // state that every recomposition updates; otherwise a callback capturing
+    // state would keep reporting the values from the first composition.
+    val currentOnElementClick = rememberUpdatedState(onElementClick)
+
     val jsMessageHandler = remember {
         OnClickedJSMessageHandler(
-            onElementClick = onElementClick
+            onElementClick = currentOnElementClick
         )
     }
 
