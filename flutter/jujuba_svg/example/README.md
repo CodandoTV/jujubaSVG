@@ -115,6 +115,25 @@ commander.execute(CustomCommand(
 ));
 ```
 
+## Disposing the commander
+
+`JujubaCommander` owns the stream it exposes, so whoever creates it must
+dispose it. In a `StatefulWidget`, do it from `State.dispose`:
+
+```dart
+@override
+void dispose() {
+  commander.dispose();
+  super.dispose();
+}
+```
+
+After `dispose()`, the stream closes and any call to `execute()` throws a
+`StateError`. Calling `dispose()` more than once is harmless.
+
+`JujubaSVGWidget` never disposes the commander it receives: the widget only
+cancels its own subscription, so one commander can outlive the widget.
+
 ## Full example
 
 ```dart
@@ -176,6 +195,12 @@ class _SvgPageState extends State<SvgPage> {
         ));
       },
     );
+  }
+
+  @override
+  void dispose() {
+    commander.dispose();
+    super.dispose();
   }
 }
 ```

@@ -22,13 +22,21 @@ For Android, make sure your application has internet permission. This is require
 
 ## 2. Define your Commander
 
-Let's say you want to use the library in your `my_beatiful_screen.dart`. You need to initialize the controller:
+Let's say you want to use the library in your `my_beatiful_screen.dart`. You need to initialize the controller, so hold it in a `StatefulWidget`: the commander owns a stream and has to be disposed when the screen goes away (step 4).
 
 ```dart
-class MyBeautifulScreen extends StatelessWidget {
+class MyBeautifulScreen extends StatefulWidget {
+  const MyBeautifulScreen({super.key});
+
+  @override
+  State<MyBeautifulScreen> createState() => _MyBeautifulScreenState();
+}
+
+class _MyBeautifulScreenState extends State<MyBeautifulScreen> {
   final JujubaCommander commander = JujubaCommander();
 
-//...
+  //...
+}
 ```
 
 ## 3. Declare the Widget to render the SVG
@@ -42,21 +50,38 @@ The library provides a widget called `JujubaSVGWidget`, there you can the `comma
 - `onElementClick`: callback to intercept click events in your SVG.
 
 ```dart
-class MyBeautifulScreen extends StatelessWidget {
+class _MyBeautifulScreenState extends State<MyBeautifulScreen> {
   //...
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        body: JujubaSVGWidget(
-            commander: commander,
-            svgText: svgText,
-            onElementClick: (nodeInfo) => {},
-        ),
-    )
-  // ...
+      body: JujubaSVGWidget(
+        commander: commander,
+        svgText: svgText,
+        onElementClick: (nodeInfo) {},
+      ),
+    );
+  }
+}
 ```
 
 Don't forget:
 
 - `svgText` should contain all content of your SVG file.
+
+## 4. Dispose the Commander
+
+The commander owns the stream it exposes, so dispose it from `State.dispose`:
+
+```dart
+@override
+void dispose() {
+  commander.dispose();
+  super.dispose();
+}
+```
+
+After `dispose()` the stream closes and any later call to `execute()` throws a `StateError`; calling `dispose()` more than once is harmless.
+
+`JujubaSVGWidget` never disposes the commander it receives — it only cancels its own subscription — so the lifetime of the commander stays in your hands.
