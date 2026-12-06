@@ -588,10 +588,10 @@
 </ul>
 <h2 id="1-add-the-dependency">1. Add the Dependency<a class="headerlink" href="#1-add-the-dependency" title="Permanent link">&para;</a></h2>
 <p>You need to add the following line in your desired module/build.gradle.kts:</p>
-<div class="highlight"><pre><span></span><code><span class="n">implementation</span><span class="p">(</span><span class="s">&quot;io.github.codandotv:jujubaSVG:&lt;library version&gt;&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><span class="n">implementation</span><span class="p">(</span><span class="s">"io.github.codandotv:jujubaSVG:&lt;library version&gt;"</span><span class="p">)</span>
 </code></pre></div>
 <p>Make sure your application has internet permission. This is required to run javascript commands:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">&lt;uses-permission</span><span class="w"> </span><span class="na">android:name=</span><span class="s">&quot;android.permission.INTERNET&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<div class="highlight"><pre><span></span><code><span class="nt">&lt;uses-permission</span><span class="w"> </span><span class="na">android:name=</span><span class="s">"android.permission.INTERNET"</span><span class="w"> </span><span class="nt">/&gt;</span>
 </code></pre></div>
 <h2 id="2-define-your-commander">2. Define your Commander<a class="headerlink" href="#2-define-your-commander" title="Permanent link">&para;</a></h2>
 <p>You need to define at the top level of your composable function the commander (a friend that will help you to send commands to the library):</p>
@@ -610,7 +610,7 @@
 <span class="w">    </span><span class="n">JujubaSVG</span><span class="p">(</span>
 <span class="w">        </span><span class="n">svgText</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">svgText</span><span class="p">,</span>
 <span class="w">        </span><span class="n">onElementClick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">nodeInfo</span><span class="w"> </span><span class="o">-&gt;</span>
-<span class="w">            </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;NodeInfo </span><span class="si">$</span><span class="n">nodeInfo</span><span class="s">&quot;</span><span class="p">)</span>
+<span class="w">            </span><span class="n">println</span><span class="p">(</span><span class="s">"NodeInfo </span><span class="si">$</span><span class="n">nodeInfo</span><span class="s">"</span><span class="p">)</span>
 <span class="w">            </span><span class="n">coroutineScope</span><span class="p">.</span><span class="na">launch</span><span class="w"> </span><span class="p">{</span>
 <span class="w">                </span><span class="c1">// commander sample</span>
 <span class="w">                </span><span class="n">jujubaCommander</span><span class="p">.</span><span class="na">execute</span><span class="p">(</span>
