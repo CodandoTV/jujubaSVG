@@ -33,6 +33,7 @@ void main() {
     WidgetTester tester,
     JujubaCommander commander, {
     void Function(NodeInfo)? onElementClick,
+    VoidCallback? onPageReady,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -40,6 +41,7 @@ void main() {
           svgText: svgText,
           commander: commander,
           onElementClick: onElementClick ?? (_) {},
+          onPageReady: onPageReady,
         ),
       ),
     );
@@ -180,6 +182,28 @@ void main() {
     expect(clicked.single.id, 'circle_1');
     expect(clicked.single.elementPosition.x, 1.0);
     expect(clicked.single.cursorPosition?.y, 4.0);
+  });
+
+  testWidgets('reports the page as ready exactly once', (tester) async {
+    var readyCalls = 0;
+    await pumpSvgWidget(
+      tester,
+      JujubaCommander(),
+      onPageReady: () => readyCalls++,
+    );
+
+    final controller = platform.controller!;
+    expect(readyCalls, 0, reason: 'the page is not ready before it loads');
+
+    controller.simulatePageReady();
+    await tester.pump();
+    expect(readyCalls, 1);
+
+    // The page-finished fallback and a repeated handshake must not fire again.
+    controller.simulatePageFinished();
+    controller.simulatePageReady();
+    await tester.pump();
+    expect(readyCalls, 1);
   });
 
   testWidgets('loads the SVG and the readiness handshake into the WebView', (

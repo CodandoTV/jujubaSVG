@@ -2,6 +2,7 @@
 
 - Queue commands issued while the SVG page is still loading, so commands executed right after the widget is mounted are no longer dropped and no longer fail with `updateBackgroundColor is not defined`
 - Raise the minimum Dart SDK to 3.9 and Flutter to 3.35, required by `webview_flutter_platform_interface` 2.15
+- Add an optional `onPageReady` callback to `JujubaSVGWidget`, invoked once the page can receive commands, so apps can show a loading indicator instead of a blank WebView
 
 ## 2.0.1
 

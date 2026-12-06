@@ -48,6 +48,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// - Forwards Dart-to-JavaScript commands via the [JujubaCommander].
 /// - **Queues** the commands issued before the page is ready and runs them in
 ///   the order they were issued, once the page reports it is ready.
+/// - Reports readiness through [onPageReady], so a loading indicator can be
+///   shown until the SVG is actually rendered.
 /// - When an SVG element is clicked, the WebView sends a message back,
 ///   which is parsed into a [NodeInfo] and passed to [onElementClick].
 ///
@@ -59,6 +61,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 ///   as JavaScript calls.
 /// - [onElementClick]: Callback invoked when an SVG element is clicked.
 ///   Receives a [NodeInfo] describing the clicked node.
+/// - [onPageReady]: Optional callback invoked once the page can receive
+///   commands, so a loading indicator can be replaced by the rendered SVG.
 ///
 /// ---
 ///
@@ -75,12 +79,20 @@ class JujubaSVGWidget extends StatefulWidget {
   /// providing a [NodeInfo] object that contains the element’s ID and coordinates.
   final Function(NodeInfo) onElementClick;
 
+  /// Called once the page is ready to receive commands.
+  ///
+  /// Use it to replace a loading indicator with the rendered SVG. It is invoked
+  /// at most once per widget, either when the page reports readiness or when the
+  /// fallback triggers, and never after the widget is disposed.
+  final VoidCallback? onPageReady;
+
   /// Creates a [JujubaSVGWidget].
   const JujubaSVGWidget({
     super.key,
     required this.svgText,
     required this.commander,
     required this.onElementClick,
+    this.onPageReady,
   });
 
   @override
@@ -212,13 +224,21 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   ///
   /// The page announces its readiness by posting [jujubaReadyMessage] through
   /// the JavaScript channel; [NavigationDelegate.onPageFinished] is used as a
-  /// fallback. Both are idempotent.
+  /// fallback. Both are idempotent, so [JujubaSVGWidget.onPageReady] is called
+  /// once.
   void _markPageReady() {
     if (_isPageReady || _isDisposed) return;
 
     _isPageReady = true;
     _readinessTimer?.cancel();
     _readinessTimer = null;
+
+    try {
+      widget.onPageReady?.call();
+    } catch (error) {
+      debugPrint('JujubaSVG: onPageReady threw: $error');
+    }
+
     unawaited(_drainCommands());
   }
 
