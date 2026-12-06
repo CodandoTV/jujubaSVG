@@ -52,18 +52,23 @@ import 'package:webview_flutter/webview_flutter.dart';
 ///   shown until the SVG is actually rendered.
 /// - When an SVG element is clicked, the WebView sends a message back,
 ///   which is parsed into a [NodeInfo] and passed to [onElementClick].
+/// - **Reacts to rebuilds**: a new [svgText] reloads the document with the new
+///   markup, and a new [commander] moves the command subscription to it.
 ///
 /// ---
 ///
 /// ### Parameters
-/// - [svgText]: The raw SVG markup to render inside the WebView.
+/// - [svgText]: The raw SVG markup to render inside the WebView. When the
+///   parent rebuilds the widget with a different value, the WebView loads a new
+///   document built from it.
 /// - [commander]: The [JujubaCommander] responsible for dispatching commands
 ///   as JavaScript calls. The widget does not own it: it only cancels its own
-///   subscription when disposed, and never calls [JujubaCommander.dispose].
-///   The caller creates the commander and disposes it when it is no longer
-///   needed.
+///   subscription when disposed or when a rebuild hands it a different
+///   commander, and never calls [JujubaCommander.dispose]. The caller creates
+///   the commander and disposes it when it is no longer needed.
 /// - [onElementClick]: Callback invoked when an SVG element is clicked.
-///   Receives a [NodeInfo] describing the clicked node.
+///   Receives a [NodeInfo] describing the clicked node. The latest callback
+///   passed to a rebuild is the one that gets invoked.
 /// - [onPageReady]: Optional callback invoked once the page can receive
 ///   commands, so a loading indicator can be replaced by the rendered SVG.
 ///
@@ -73,6 +78,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// - JavaScript must be enabled in the WebView.
 class JujubaSVGWidget extends StatefulWidget {
   /// The raw SVG markup that will be rendered inside the WebView.
+  ///
+  /// Changing it reloads the document; the commands queued for the previous
+  /// SVG are dropped, because they address nodes the new one may not contain.
   final String svgText;
 
   /// The command dispatcher used to send JavaScript commands to manipulate the SVG.
@@ -85,8 +93,10 @@ class JujubaSVGWidget extends StatefulWidget {
   /// Called once the page is ready to receive commands.
   ///
   /// Use it to replace a loading indicator with the rendered SVG. It is invoked
-  /// at most once per widget, either when the page reports readiness or when the
-  /// fallback triggers, and never after the widget is disposed.
+  /// at most once per loaded document — either when the page reports readiness
+  /// or when the fallback triggers — so a new [svgText] reports readiness again
+  /// for the document it loads. It is never invoked after the widget is
+  /// disposed.
   final VoidCallback? onPageReady;
 
   /// Creates a [JujubaSVGWidget].
@@ -138,6 +148,11 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// Fires when the page takes too long to report readiness.
   Timer? _readinessTimer;
 
+  /// Incremented by every [_loadHtml] call. A load that finishes after a newer
+  /// one started compares its own generation with this field and drops its
+  /// document instead of overwriting the newer one.
+  int _loadGeneration = 0;
+
   _JujubaWebViewState();
 
   @override
@@ -164,11 +179,53 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
     unawaited(_loadHtml());
   }
 
+  /// Applies the changes a parent rebuild brings to this widget.
+  ///
+  /// A different [JujubaSVGWidget.commander] moves the command subscription to
+  /// the new commander, so the widget stops listening to the old one. A
+  /// different [JujubaSVGWidget.svgText] reloads the document.
+  @override
+  void didUpdateWidget(JujubaSVGWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.commander != widget.commander) {
+      _streamSubscription?.cancel();
+      _streamSubscription = widget.commander.stream.listen(_enqueueCommand);
+    }
+
+    if (oldWidget.svgText != widget.svgText) {
+      _reloadSvg();
+    }
+  }
+
+  /// Loads a new document after [JujubaSVGWidget.svgText] changed.
+  ///
+  /// Commands queued for the previous SVG are dropped: they address nodes the
+  /// new document may not contain. The page is marked as not ready, so
+  /// commands issued right after the rebuild wait for the new document instead
+  /// of running against a page that is being replaced.
+  void _reloadSvg() {
+    _isPageReady = false;
+    _readinessTimer?.cancel();
+    _readinessTimer = null;
+
+    if (_pendingCommands.isNotEmpty) {
+      debugPrint(
+        'JujubaSVG: dropping ${_pendingCommands.length} command(s) that were '
+        'queued for the previous SVG.',
+      );
+      _pendingCommands.clear();
+    }
+
+    unawaited(_loadHtml());
+  }
+
   /// Builds the HTML document and loads it into the WebView.
   Future<void> _loadHtml() async {
+    final generation = ++_loadGeneration;
     final svgText = widget.svgText;
     final baseJS = await AssetHelper.loadAssetContent(_baseJSAssetPath);
-    if (_isDisposed) return;
+    if (_isDisposed || generation != _loadGeneration) return;
 
     final completeHtml = baseHtml
         .replaceFirst(htmlBaseJSMarker, baseJS)
@@ -210,12 +267,14 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   ///
   /// Commands that arrive while the queue is being drained are appended to the
   /// same queue, so they never overtake the ones that were already waiting.
+  /// The loop also stops when the page stops being ready, so a drain that was
+  /// already running cannot push commands into a document being reloaded.
   Future<void> _drainCommands() async {
     if (_isDraining) return;
 
     _isDraining = true;
     try {
-      while (_pendingCommands.isNotEmpty && !_isDisposed) {
+      while (_pendingCommands.isNotEmpty && !_isDisposed && _isPageReady) {
         await _runJavascript(_pendingCommands.removeAt(0));
       }
     } finally {
