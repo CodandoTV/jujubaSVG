@@ -20,6 +20,8 @@ class SampleApp extends StatefulWidget {
 
 class _SampleAppState extends State<SampleApp> {
   String? _svgText;
+  Object? _loadError;
+  bool _isPageReady = false;
   List<BottomSheetUiModel> bottomSheetUiModels = [];
 
   @override
@@ -30,11 +32,20 @@ class _SampleAppState extends State<SampleApp> {
   }
 
   Future<void> _loadSvgSample() async {
-    final brazilSvgText = await AssetHelper.loadAssetContent('svg/brazil.svg');
+    try {
+      final brazilSvgText =
+          await AssetHelper.loadAssetContent('svg/brazil.svg');
 
-    setState(() {
-      _svgText = brazilSvgText;
-    });
+      if (!mounted) return;
+      setState(() {
+        _svgText = brazilSvgText;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error;
+      });
+    }
   }
 
   @override
@@ -47,17 +58,52 @@ class _SampleAppState extends State<SampleApp> {
           onSelectCommand: (uiModel) => _onTriggerCommand(uiModel),
         ),
         body: Center(
-          child: _svgText == null
-              ? const Text(
-                  'Nothing here',
-                )
-              : JujubaSVGWidget(
-                  commander: widget.commander,
-                  svgText: _svgText!,
-                  onElementClick: (nodeInfo) => {_updateSelectedNode(nodeInfo)},
-                ),
+          child: _buildSvgContent(),
         ),
       ),
+    );
+  }
+
+  Widget _buildSvgContent() {
+    final loadError = _loadError;
+    if (loadError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'Could not load the sample SVG:\n$loadError',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      );
+    }
+
+    final svgText = _svgText;
+    if (svgText == null) {
+      return const _LoadingIndicator(label: 'Loading SVG…');
+    }
+
+    return Stack(
+      children: [
+        JujubaSVGWidget(
+          commander: widget.commander,
+          svgText: svgText,
+          onElementClick: (nodeInfo) => {_updateSelectedNode(nodeInfo)},
+          onPageReady: () {
+            if (!mounted) return;
+            setState(() {
+              _isPageReady = true;
+            });
+          },
+        ),
+        if (!_isPageReady)
+          const Positioned.fill(
+            // The WebView paints its own blank surface until the SVG is ready,
+            // so this covers it instead of letting the screen look stuck.
+            child: IgnorePointer(
+              child: _LoadingIndicator(label: 'Rendering SVG…'),
+            ),
+          ),
+      ],
     );
   }
 
@@ -111,5 +157,30 @@ class _SampleAppState extends State<SampleApp> {
         );
         break;
     }
+  }
+}
+
+/// A plain loading state: an opaque surface so the WebView's white background
+/// never reads as a broken screen, with a spinner and what is being awaited.
+class _LoadingIndicator extends StatelessWidget {
+  const _LoadingIndicator({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(label),
+          ],
+        ),
+      ),
+    );
   }
 }
