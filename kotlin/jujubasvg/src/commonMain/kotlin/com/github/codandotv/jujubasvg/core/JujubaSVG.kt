@@ -22,7 +22,6 @@ import com.multiplatform.webview.web.WebView
 import com.multiplatform.webview.web.rememberWebViewStateWithHTMLData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlin.text.StringBuilder
 
 @Suppress("LongMethod")
 @Composable
@@ -43,33 +42,19 @@ fun JujubaSVG(
         )
     }
 
-    LaunchedEffect(Unit) {
+    // Keyed on svgText: a new SVG rebuilds the document, and the WebView state
+    // reloads in place once its content changes.
+    LaunchedEffect(svgText) {
         val jsCodeDeferred = async(Dispatchers.Default) {
             Res.readBytes("files/base_js.js").fileTextContent()
         }
 
         htmlCode = async(Dispatchers.Default) {
-            val htmlBuilder = StringBuilder()
-            Res.readBytes("files/jujuba.html")
-                .fileTextLines()
-                .forEach { line ->
-                    when (line) {
-                        Const.SVG_CODE_SIGN -> {
-                            htmlBuilder.append(svgText)
-                        }
-
-                        Const.JS_CODE_SIGN -> {
-                            val jsCode = jsCodeDeferred.await()
-                            htmlBuilder.append(jsCode)
-                            htmlBuilder.append(Const.JS_CLICK_EVENT)
-                        }
-
-                        else -> {
-                            htmlBuilder.append(line)
-                        }
-                    }
-                }
-            htmlBuilder.toString()
+            JujubaHtml.build(
+                svgText = svgText,
+                templateLines = Res.readBytes("files/jujuba.html").fileTextLines(),
+                jsCode = jsCodeDeferred.await(),
+            )
         }.await()
     }
 
@@ -92,7 +77,9 @@ fun JujubaSVG(
         )
 
 
-        LaunchedEffect(webViewState.isLoading) {
+        // Keyed on the commander as well: a caller that hands over a different
+        // one must move the subscription instead of keeping the previous one.
+        LaunchedEffect(webViewState.isLoading, commander) {
             if(webViewState.isLoading.not()) {
                 commander.execute(
                     Command.UpdateRootBackgroundColor(color = backgroundColor)
