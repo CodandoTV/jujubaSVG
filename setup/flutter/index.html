@@ -408,6 +408,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#4-dispose-the-commander" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Dispose the Commander
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -560,6 +571,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#4-dispose-the-commander" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Dispose the Commander
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -593,11 +615,19 @@
 <div class="highlight"><pre><span></span><code><span class="nt">&lt;uses-permission</span><span class="w"> </span><span class="na">android:name=</span><span class="s">"android.permission.INTERNET"</span><span class="w"> </span><span class="nt">/&gt;</span>
 </code></pre></div>
 <h2 id="2-define-your-commander">2. Define your Commander<a class="headerlink" href="#2-define-your-commander" title="Permanent link">&para;</a></h2>
-<p>Let&rsquo;s say you want to use the library in your <code>my_beatiful_screen.dart</code>. You need to initialize the controller:</p>
-<div class="highlight"><pre><span></span><code><span class="kd">class</span><span class="w"> </span><span class="nc">MyBeautifulScreen</span><span class="w"> </span><span class="kd">extends</span><span class="w"> </span><span class="n">StatelessWidget</span><span class="w"> </span><span class="p">{</span>
+<p>Let&rsquo;s say you want to use the library in your <code>my_beatiful_screen.dart</code>. You need to initialize the controller, so hold it in a <code>StatefulWidget</code>: the commander owns a stream and has to be disposed when the screen goes away (step 4).</p>
+<div class="highlight"><pre><span></span><code><span class="kd">class</span><span class="w"> </span><span class="nc">MyBeautifulScreen</span><span class="w"> </span><span class="kd">extends</span><span class="w"> </span><span class="n">StatefulWidget</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">MyBeautifulScreen</span><span class="p">({</span><span class="k">super</span><span class="p">.</span><span class="n">key</span><span class="p">});</span>
+
+<span class="w">  </span><span class="nd">@override</span>
+<span class="w">  </span><span class="n">State</span><span class="o">&lt;</span><span class="n">MyBeautifulScreen</span><span class="o">&gt;</span><span class="w"> </span><span class="n">createState</span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">_MyBeautifulScreenState</span><span class="p">();</span>
+<span class="p">}</span>
+
+<span class="kd">class</span><span class="w"> </span><span class="nc">_MyBeautifulScreenState</span><span class="w"> </span><span class="kd">extends</span><span class="w"> </span><span class="n">State</span><span class="o">&lt;</span><span class="n">MyBeautifulScreen</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kd">final</span><span class="w"> </span><span class="n">JujubaCommander</span><span class="w"> </span><span class="n">commander</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">JujubaCommander</span><span class="p">();</span>
 
-<span class="c1">//...</span>
+<span class="w">  </span><span class="c1">//...</span>
+<span class="p">}</span>
 </code></pre></div>
 <h2 id="3-declare-the-widget-to-render-the-svg">3. Declare the Widget to render the SVG<a class="headerlink" href="#3-declare-the-widget-to-render-the-svg" title="Permanent link">&para;</a></h2>
 <p>The library provides a widget called <code>JujubaSVGWidget</code>, there you can the <code>commander</code>, <code>svgText</code>, and <code>onElementClick</code>.</p>
@@ -612,24 +642,35 @@
 <p><code>onElementClick</code>: callback to intercept click events in your SVG.</p>
 </li>
 </ul>
-<div class="highlight"><pre><span></span><code><span class="kd">class</span><span class="w"> </span><span class="nc">MyBeautifulScreen</span><span class="w"> </span><span class="kd">extends</span><span class="w"> </span><span class="n">StatelessWidget</span><span class="w"> </span><span class="p">{</span>
+<div class="highlight"><pre><span></span><code><span class="kd">class</span><span class="w"> </span><span class="nc">_MyBeautifulScreenState</span><span class="w"> </span><span class="kd">extends</span><span class="w"> </span><span class="n">State</span><span class="o">&lt;</span><span class="n">MyBeautifulScreen</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="c1">//...</span>
 
 <span class="w">  </span><span class="nd">@override</span>
 <span class="w">  </span><span class="n">Widget</span><span class="w"> </span><span class="n">build</span><span class="p">(</span><span class="n">BuildContext</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">Scaffold</span><span class="p">(</span>
-<span class="w">        </span><span class="nl">body:</span><span class="w"> </span><span class="n">JujubaSVGWidget</span><span class="p">(</span>
-<span class="w">            </span><span class="nl">commander:</span><span class="w"> </span><span class="n">commander</span><span class="p">,</span>
-<span class="w">            </span><span class="nl">svgText:</span><span class="w"> </span><span class="n">svgText</span><span class="p">,</span>
-<span class="w">            </span><span class="nl">onElementClick:</span><span class="w"> </span><span class="p">(</span><span class="n">nodeInfo</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{},</span>
-<span class="w">        </span><span class="p">),</span>
-<span class="w">    </span><span class="p">)</span>
-<span class="w">  </span><span class="c1">// ...</span>
+<span class="w">      </span><span class="nl">body:</span><span class="w"> </span><span class="n">JujubaSVGWidget</span><span class="p">(</span>
+<span class="w">        </span><span class="nl">commander:</span><span class="w"> </span><span class="n">commander</span><span class="p">,</span>
+<span class="w">        </span><span class="nl">svgText:</span><span class="w"> </span><span class="n">svgText</span><span class="p">,</span>
+<span class="w">        </span><span class="nl">onElementClick:</span><span class="w"> </span><span class="p">(</span><span class="n">nodeInfo</span><span class="p">)</span><span class="w"> </span><span class="p">{},</span>
+<span class="w">      </span><span class="p">),</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
 </code></pre></div>
 <p>Don&rsquo;t forget:</p>
 <ul>
 <li><code>svgText</code> should contain all content of your SVG file.</li>
 </ul>
+<h2 id="4-dispose-the-commander">4. Dispose the Commander<a class="headerlink" href="#4-dispose-the-commander" title="Permanent link">&para;</a></h2>
+<p>The commander owns the stream it exposes, so dispose it from <code>State.dispose</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@override</span>
+<span class="kt">void</span><span class="w"> </span><span class="n">dispose</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">commander</span><span class="p">.</span><span class="n">dispose</span><span class="p">();</span>
+<span class="w">  </span><span class="k">super</span><span class="p">.</span><span class="n">dispose</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>After <code>dispose()</code> the stream closes and any later call to <code>execute()</code> throws a <code>StateError</code>; calling <code>dispose()</code> more than once is harmless.</p>
+<p><code>JujubaSVGWidget</code> never disposes the commander it receives — it only cancels its own subscription — so the lifetime of the commander stays in your hands.</p>
 
 
 
