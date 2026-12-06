@@ -214,4 +214,69 @@ void main() {
     expect(platform.controller!.executedJavaScript, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('drops the oldest queued command when the queue is full', (
+    tester,
+  ) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander);
+
+    // One command more than the widget keeps while the page is not ready.
+    for (var index = 0; index <= 100; index++) {
+      commander.execute(RemoveNode(id: 'node_$index'));
+    }
+    await tester.pump();
+
+    final controller = platform.controller!;
+    expect(controller.executedJavaScript, isEmpty);
+
+    controller.simulatePageReady();
+    await tester.pump();
+
+    expect(controller.executedJavaScript, hasLength(100));
+    expect(controller.executedJavaScript.first, "removeNode('node_1');");
+    expect(controller.executedJavaScript.last, "removeNode('node_100');");
+  });
+
+  testWidgets('runs queued commands when the page never reports readiness', (
+    tester,
+  ) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander);
+
+    commander.execute(RemoveNode(id: 'circle_1'));
+    await tester.pump();
+
+    final controller = platform.controller!;
+    expect(controller.executedJavaScript, isEmpty);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+
+    expect(controller.executedJavaScript, ["removeNode('circle_1');"]);
+  });
+
+  testWidgets('times out a stuck command and runs the next one', (
+    tester,
+  ) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander);
+
+    final controller = platform.controller!;
+    controller.hangNextJavaScriptCount = 1;
+    controller.simulatePageReady();
+    await tester.pump();
+
+    commander.execute(RemoveNode(id: 'stuck'));
+    await tester.pump();
+    commander.execute(RemoveNode(id: 'after'));
+    await tester.pump();
+
+    expect(controller.executedJavaScript, isEmpty);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+
+    expect(controller.executedJavaScript, ["removeNode('after');"]);
+  });
 }

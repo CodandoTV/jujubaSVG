@@ -108,6 +108,21 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// Whether this state was disposed; no WebView calls happen afterwards.
   bool _isDisposed = false;
 
+  /// Maximum number of commands kept while the page is not ready. When the
+  /// limit is exceeded, the oldest command is dropped.
+  static const _maxPendingCommands = 100;
+
+  /// How long to wait for the page's readiness handshake after the first
+  /// command is queued before running the queue anyway.
+  static const _readinessFallbackTimeout = Duration(seconds: 10);
+
+  /// How long a single command may take before it is logged as timed out and
+  /// the next queued command runs.
+  static const _commandTimeout = Duration(seconds: 10);
+
+  /// Fires when the page takes too long to report readiness.
+  Timer? _readinessTimer;
+
   _JujubaWebViewState();
 
   @override
@@ -150,14 +165,29 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// Queues a command emitted by the [JujubaCommander].
   ///
   /// Commands are only sent to the WebView once the page is ready, so commands
-  /// issued while the page is still loading are not lost.
+  /// issued while the page is still loading are not lost. The queue is bounded
+  /// and falls back to running after [_readinessFallbackTimeout], so a page
+  /// that never reports readiness cannot withhold commands forever.
   void _enqueueCommand(String jsCommand) {
     if (_isDisposed) return;
+
+    if (_pendingCommands.length >= _maxPendingCommands) {
+      _pendingCommands.removeAt(0);
+      debugPrint(
+        'JujubaSVG: dropping the oldest queued command because more than '
+        '$_maxPendingCommands commands are waiting for the page to be ready.',
+      );
+    }
 
     _pendingCommands.add(jsCommand);
 
     if (_isPageReady) {
       unawaited(_drainCommands());
+    } else {
+      _readinessTimer ??= Timer(
+        _readinessFallbackTimeout,
+        _onReadinessTimeout,
+      );
     }
   }
 
@@ -187,7 +217,20 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
     if (_isPageReady || _isDisposed) return;
 
     _isPageReady = true;
+    _readinessTimer?.cancel();
+    _readinessTimer = null;
     unawaited(_drainCommands());
+  }
+
+  /// Runs the queued commands when the page never reports readiness.
+  void _onReadinessTimeout() {
+    if (_isPageReady || _isDisposed) return;
+
+    debugPrint(
+      'JujubaSVG: the page did not report readiness within '
+      '${_readinessFallbackTimeout.inSeconds}s; running queued commands anyway.',
+    );
+    _markPageReady();
   }
 
   /// Runs the provided JavaScript command inside the WebView.
@@ -195,9 +238,9 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// A failing command is logged and does not block the commands behind it.
   Future<void> _runJavascript(String jsCommand) async {
     try {
-      final result = await _controller.runJavaScriptReturningResult(
-        jsCommand,
-      );
+      final result = await _controller
+          .runJavaScriptReturningResult(jsCommand)
+          .timeout(_commandTimeout);
       debugPrint(result.toString());
     } catch (error) {
       debugPrint('JujubaSVG: could not run "$jsCommand": $error');
@@ -234,6 +277,8 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   @override
   void dispose() {
     _isDisposed = true;
+    _readinessTimer?.cancel();
+    _readinessTimer = null;
 
     _streamSubscription?.cancel();
 

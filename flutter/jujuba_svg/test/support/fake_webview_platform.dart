@@ -61,6 +61,10 @@ class FakePlatformWebViewController extends PlatformWebViewController {
 
   final List<Completer<void>> _javascriptGates = <Completer<void>>[];
 
+  /// When greater than zero, the next calls to [runJavaScriptReturningResult]
+  /// never complete, so a test can exercise the per-command timeout.
+  int hangNextJavaScriptCount = 0;
+
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
 
@@ -86,6 +90,11 @@ class FakePlatformWebViewController extends PlatformWebViewController {
 
   @override
   Future<Object> runJavaScriptReturningResult(String javaScript) async {
+    if (hangNextJavaScriptCount > 0) {
+      hangNextJavaScriptCount--;
+      await Completer<void>().future;
+    }
+
     if (holdJavaScriptResults) {
       final gate = Completer<void>();
       _javascriptGates.add(gate);
