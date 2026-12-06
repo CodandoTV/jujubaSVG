@@ -51,9 +51,6 @@ class FakePlatformWebViewController extends PlatformWebViewController {
   /// The navigation delegate registered by the widget.
   FakePlatformNavigationDelegate? navigationDelegate;
 
-  /// When set, [loadHtmlString] does not complete until it is completed.
-  Completer<void>? loadHtmlCompleter;
-
   /// When true, [runJavaScriptReturningResult] waits for
   /// [releaseNextJavaScript] before recording and returning, which lets a test
   /// hold one command in flight while another one is issued.
@@ -89,7 +86,6 @@ class FakePlatformWebViewController extends PlatformWebViewController {
   @override
   Future<void> loadHtmlString(String html, {String? baseUrl}) async {
     loadedHtml.add(html);
-    await loadHtmlCompleter?.future;
   }
 
   @override
