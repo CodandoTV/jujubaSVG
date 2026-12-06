@@ -4,6 +4,7 @@ import com.github.codandotv.jujubasvg.core.ext.toHex
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.serialization.json.JsonPrimitive
 
 class JujubaCommander {
 
@@ -18,43 +19,65 @@ class JujubaCommander {
         _command.send(commandJS)
     }
 
+    /**
+     * Converts a command into a JavaScript call whose arguments are all literals,
+     * so a value containing a quote, a backslash or a newline stays inside its
+     * string instead of breaking the command, and numbers are emitted as numbers.
+     */
     private fun convertToJSCode(command: Command): String {
         return when (command) {
-            is Command.UpdateBackgroundColor -> {
-                "updateBackgroundColor(\'${command.id}\',\'${command.color.toHex()}\');"
-            }
+            is Command.UpdateBackgroundColor ->
+                jsCall("updateBackgroundColor", jsString(command.id), jsString(command.color.toHex()))
 
-            is Command.UpdateStrokeColor -> {
-                "updateStrokeColor(\'${command.id}\',\'${command.color.toHex()}\');"
-            }
+            is Command.UpdateStrokeColor ->
+                jsCall("updateStrokeColor", jsString(command.id), jsString(command.color.toHex()))
 
-            is Command.UpdateStrokeWidth -> {
-                "updateStrokeWidth(\'${command.id}\',${command.widthInPx});"
-            }
+            is Command.UpdateStrokeWidth ->
+                jsCall("updateStrokeWidth", jsString(command.id), jsNumber(command.widthInPx))
 
-            is Command.RemoveNode -> {
-                "removeNode(\'${command.id}\');"
-            }
+            is Command.RemoveNode ->
+                jsCall("removeNode", jsString(command.id))
 
-            is Command.UpdateRootBackgroundColor -> {
-                "updateRootBackgroundColor(\'${command.color.toHex()}\');"
-            }
+            is Command.UpdateRootBackgroundColor ->
+                jsCall("updateRootBackgroundColor", jsString(command.color.toHex()))
 
-            is Command.AddRoundedImage -> {
-                "addRoundedImage(" +
-                        "\'${command.elementId}\'," +
-                        "\'${command.imageId}\'," +
-                        "\'${command.imageUrl}\'," +
-                        "\'${command.widthInPx}\'," +
-                        "\'${command.heightInPx}\'," +
-                        "\'${command.coordinate.x}\'," +
-                        "\'${command.coordinate.y}\'" +
-                        ");"
-            }
+            is Command.AddRoundedImage ->
+                jsCall(
+                    "addRoundedImage",
+                    jsString(command.elementId),
+                    jsString(command.imageId),
+                    jsString(command.imageUrl),
+                    jsNumber(command.widthInPx),
+                    jsNumber(command.heightInPx),
+                    jsNumber(command.coordinate.x),
+                    jsNumber(command.coordinate.y),
+                )
 
-            is Command.CustomCommand -> {
-                command.jsCode
-            }
+            is Command.CustomCommand -> command.jsCode
         }
     }
+
+    /**
+     * Builds a JavaScript call from arguments that are already JavaScript literals.
+     */
+    private fun jsCall(function: String, vararg arguments: String): String =
+        arguments.joinToString(prefix = "$function(", separator = ",", postfix = ");")
+
+    /**
+     * Encodes a string as a JavaScript literal.
+     *
+     * The value is JSON-encoded, and valid JSON is also valid JavaScript: quotes,
+     * backslashes and control characters stay inside the literal, so the value
+     * can never terminate the string or turn into code.
+     */
+    private fun jsString(value: String): String = JsonPrimitive(value).toString()
+
+    /**
+     * Renders a number as a JavaScript numeric literal.
+     *
+     * The JSON encoder rejects non-finite values; the plain string form is a
+     * valid JavaScript number, including `NaN` and `Infinity`, so a bad
+     * coordinate cannot make [execute] throw.
+     */
+    private fun jsNumber(value: Number): String = value.toString()
 }
