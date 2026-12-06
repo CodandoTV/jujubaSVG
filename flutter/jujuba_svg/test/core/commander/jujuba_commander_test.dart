@@ -10,6 +10,10 @@ void main() {
     commander = JujubaCommander();
   });
 
+  tearDown(() {
+    commander.dispose();
+  });
+
   test('should emit correct JS for UpdateBackgroundColor', () async {
     final command = UpdateBackgroundColor(
       id: 'node1',
@@ -103,5 +107,56 @@ void main() {
     );
 
     commander.execute(command);
+  });
+
+  group('dispose', () {
+    test('closes the stream, so listeners receive a done event', () async {
+      final done = expectLater(commander.stream, emitsDone);
+
+      commander.dispose();
+
+      await done;
+    });
+
+    test('delivers a command executed before dispose', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits("updateBackgroundColor('node1','#FFFFFF');"),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: 'node1', colorHex: '#FFFFFF'),
+      );
+      commander.dispose();
+
+      await emitted;
+    });
+
+    test('throws a StateError when executing after dispose', () {
+      commander.dispose();
+
+      expect(
+        () => commander.execute(
+          UpdateBackgroundColor(id: 'node1', colorHex: '#FFFFFF'),
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            'JujubaCommander has been disposed and can no longer execute '
+                'commands.',
+          ),
+        ),
+      );
+    });
+
+    test('can be called more than once', () async {
+      final done = expectLater(commander.stream, emitsDone);
+
+      commander.dispose();
+
+      expect(commander.dispose, returnsNormally);
+      await done;
+    });
   });
 }
