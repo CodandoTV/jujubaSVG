@@ -108,6 +108,14 @@ class JujubaCommanderTest {
     }
 
     @Test
+    fun updateBackgroundColor_lineSeparators_areEscaped() = runTest {
+        assertEquals(
+            """updateBackgroundColor("a\u2028b\u2029c","#ffffffff");""",
+            capture(Command.UpdateBackgroundColor(id = "a\u2028b\u2029c", color = Color.White)),
+        )
+    }
+
+    @Test
     fun updateBackgroundColor_doubleQuote_isEscaped() = runTest {
         assertEquals(
             """updateBackgroundColor("he said \"hi\"","#ffffffff");""",

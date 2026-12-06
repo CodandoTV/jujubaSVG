@@ -149,6 +149,19 @@ void main() {
       await emitted;
     });
 
+    test('escapes the line separators U+2028 and U+2029', () async {
+      final emitted = expectLater(
+        commander.stream,
+        emits(r'updateBackgroundColor("a\u2028b\u2029c","#FFFFFF");'),
+      );
+
+      commander.execute(
+        UpdateBackgroundColor(id: 'a\u2028b\u2029c', colorHex: '#FFFFFF'),
+      );
+
+      await emitted;
+    });
+
     test('escapes a double quote inside the literal', () async {
       final emitted = expectLater(
         commander.stream,

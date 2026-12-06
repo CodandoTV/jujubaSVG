@@ -68,9 +68,15 @@ class JujubaCommander {
      *
      * The value is JSON-encoded, and valid JSON is also valid JavaScript: quotes,
      * backslashes and control characters stay inside the literal, so the value
-     * can never terminate the string or turn into code.
+     * can never terminate the string or turn into code. JSON leaves U+2028 and
+     * U+2029 raw, so both line separators are escaped here as well: a raw one
+     * inside a string literal is a `SyntaxError` on engines older than the
+     * ES2019 JSON-superset grammar.
      */
-    private fun jsString(value: String): String = JsonPrimitive(value).toString()
+    private fun jsString(value: String): String =
+        JsonPrimitive(value).toString()
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
 
     /**
      * Renders a number as a JavaScript numeric literal.

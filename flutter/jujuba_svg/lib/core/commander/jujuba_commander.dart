@@ -137,12 +137,17 @@ class JujubaCommander {
   /// Strings go through [jsonEncode], because valid JSON is also valid
   /// JavaScript: quotes, backslashes and control characters are escaped inside
   /// the literal, so the value can never terminate the string or become code.
+  /// JSON leaves U+2028 and U+2029 raw, so both line separators are escaped
+  /// here as well: a raw one inside a string literal is a `SyntaxError` on
+  /// engines older than the ES2019 JSON-superset grammar.
   ///
   /// Numbers skip the JSON encoder, which rejects non-finite values. Their
   /// string form is a valid JavaScript numeric literal (including `NaN` and
   /// `Infinity`), so a bad coordinate cannot make [execute] throw.
   String _jsLiteral(Object value) => switch (value) {
-        String() => jsonEncode(value),
+        String() => jsonEncode(value)
+            .replaceAll('\u2028', r'\u2028')
+            .replaceAll('\u2029', r'\u2029'),
         num() => value.toString(),
         _ => throw ArgumentError.value(
             value,
