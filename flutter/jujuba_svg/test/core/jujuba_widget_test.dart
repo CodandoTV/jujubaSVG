@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,19 +35,29 @@ void main() {
   Future<void> pumpSvgWidget(
     WidgetTester tester,
     JujubaCommander commander, {
+    String svg = svgText,
     void Function(NodeInfo)? onElementClick,
     VoidCallback? onPageReady,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: JujubaSVGWidget(
-          svgText: svgText,
+          svgText: svg,
           commander: commander,
           onElementClick: onElementClick ?? (_) {},
           onPageReady: onPageReady,
         ),
       ),
     );
+  }
+
+  /// Pumps frames until the WebView received [count] documents, so a test can
+  /// wait for the asynchronous asset load that builds the HTML.
+  Future<void> pumpUntilHtmlLoaded(WidgetTester tester, int count) async {
+    for (var attempt = 0; attempt < 20; attempt++) {
+      if (platform.controller!.loadedHtml.length >= count) return;
+      await tester.pump();
+    }
   }
 
   testWidgets(
@@ -220,6 +233,236 @@ void main() {
     expect(html, contains(jujubaReadyMessage));
     expect(html, isNot(contains(htmlSVGMarker)));
     expect(html, isNot(contains(htmlBaseJSMarker)));
+  });
+
+  testWidgets('loads the new SVG when svgText changes', (tester) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    const otherSvg = '<svg id="root"><rect id="square_1" /></svg>';
+    await pumpSvgWidget(tester, commander, svg: otherSvg);
+    await pumpUntilHtmlLoaded(tester, 2);
+
+    final loaded = platform.controller!.loadedHtml;
+    expect(loaded, hasLength(2));
+    expect(loaded.first, contains('id="circle_1"'));
+    expect(loaded.last, contains('id="square_1"'));
+    expect(
+      loaded.last,
+      isNot(contains('id="circle_1"')),
+      reason: 'the new document must not keep the previous SVG',
+    );
+  });
+
+  testWidgets('does not reload the document when svgText is unchanged', (
+    tester,
+  ) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    await pumpSvgWidget(tester, commander);
+    await tester.pump();
+
+    expect(platform.controller!.loadedHtml, hasLength(1));
+  });
+
+  testWidgets(
+      'drops commands queued for the previous SVG and waits for the new page', (
+    tester,
+  ) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    commander.execute(RemoveNode(id: 'from_old_svg'));
+    await tester.pump();
+
+    await pumpSvgWidget(
+      tester,
+      commander,
+      svg: '<svg id="root"><rect id="square_1" /></svg>',
+    );
+    await pumpUntilHtmlLoaded(tester, 2);
+
+    final controller = platform.controller!;
+    commander.execute(RemoveNode(id: 'from_new_svg'));
+    await tester.pump();
+
+    expect(
+      controller.executedJavaScript,
+      isEmpty,
+      reason: 'the reloaded document must report readiness first',
+    );
+
+    controller.simulatePageReady();
+    await tester.pump();
+
+    expect(
+      controller.executedJavaScript,
+      ['removeNode("from_new_svg");'],
+      reason: 'the command queued for the previous SVG must be dropped',
+    );
+  });
+
+  testWidgets(
+    'ignores readiness from the replaced document before the new one is issued',
+    (tester) async {
+      var readyCalls = 0;
+      final commander = JujubaCommander();
+
+      // Holds the asset read of the new document, so the test controls the
+      // exact window in which the previous document is still the issued one.
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      Completer<void>? heldAssetRead;
+      var holdNextAssetRead = false;
+      messenger.setMockMessageHandler('flutter/assets', (message) async {
+        if (holdNextAssetRead) {
+          holdNextAssetRead = false;
+          heldAssetRead = Completer<void>();
+          await heldAssetRead!.future;
+        }
+        return ByteData.sublistView(
+          Uint8List.fromList(utf8.encode('// base_js.js')),
+        );
+      });
+      addTearDown(
+        () => messenger.setMockMessageHandler('flutter/assets', null),
+      );
+
+      await pumpSvgWidget(tester, commander, onPageReady: () => readyCalls++);
+      await pumpUntilHtmlLoaded(tester, 1);
+
+      rootBundle.clear();
+      holdNextAssetRead = true;
+      await pumpSvgWidget(
+        tester,
+        commander,
+        svg: '<svg id="root"><rect id="square_1" /></svg>',
+        onPageReady: () => readyCalls++,
+      );
+
+      final controller = platform.controller!;
+      expect(
+        controller.loadedHtml,
+        hasLength(1),
+        reason: 'the new document is still being assembled',
+      );
+
+      // The page that is being replaced finishes loading while the new
+      // document has not been handed to the WebView yet.
+      controller.simulatePageFinished();
+      await tester.pump();
+
+      expect(
+        readyCalls,
+        0,
+        reason: 'the replaced document must not mark the new page ready',
+      );
+
+      commander.execute(RemoveNode(id: 'from_new_svg'));
+      await tester.pump();
+
+      expect(
+        controller.executedJavaScript,
+        isEmpty,
+        reason: 'commands for the new SVG must wait for the new document',
+      );
+
+      heldAssetRead!.complete();
+      await pumpUntilHtmlLoaded(tester, 2);
+      controller.simulatePageReady();
+      await tester.pump();
+
+      expect(readyCalls, 1);
+      expect(controller.executedJavaScript, ['removeNode("from_new_svg");']);
+    },
+  );
+
+  testWidgets('reports readiness for every loaded document', (tester) async {
+    var readyCalls = 0;
+    final commander = JujubaCommander();
+    await pumpSvgWidget(
+      tester,
+      commander,
+      onPageReady: () => readyCalls++,
+    );
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    platform.controller!.simulatePageReady();
+    await tester.pump();
+    expect(readyCalls, 1);
+
+    await pumpSvgWidget(
+      tester,
+      commander,
+      svg: '<svg id="root"><rect id="square_1" /></svg>',
+      onPageReady: () => readyCalls++,
+    );
+    await pumpUntilHtmlLoaded(tester, 2);
+
+    platform.controller!.simulatePageReady();
+    await tester.pump();
+
+    expect(readyCalls, 2);
+  });
+
+  testWidgets('moves the command subscription to a new commander', (
+    tester,
+  ) async {
+    final firstCommander = JujubaCommander();
+    final secondCommander = JujubaCommander();
+    await pumpSvgWidget(tester, firstCommander);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    platform.controller!.simulatePageReady();
+    await tester.pump();
+
+    await pumpSvgWidget(tester, secondCommander);
+    await tester.pump();
+
+    firstCommander.execute(RemoveNode(id: 'old_commander'));
+    await tester.pump();
+
+    expect(
+      platform.controller!.executedJavaScript,
+      isEmpty,
+      reason: 'the previous commander must no longer reach the WebView',
+    );
+
+    secondCommander.execute(RemoveNode(id: 'new_commander'));
+    await tester.pump();
+
+    expect(platform.controller!.executedJavaScript, [
+      'removeNode("new_commander");',
+    ]);
+  });
+
+  testWidgets('invokes the latest onElementClick after a rebuild', (
+    tester,
+  ) async {
+    final firstClicks = <NodeInfo>[];
+    final secondClicks = <NodeInfo>[];
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander, onElementClick: firstClicks.add);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    platform.controller!.simulatePageReady();
+    await tester.pump();
+
+    await pumpSvgWidget(tester, commander, onElementClick: secondClicks.add);
+    await tester.pump();
+
+    platform.controller!.simulateElementClick(
+      '{"id":"square_1","elementX":1.0,"elementY":2.0,'
+      '"cursorX":3.0,"cursorY":4.0}',
+    );
+    await tester.pump();
+
+    expect(firstClicks, isEmpty);
+    expect(secondClicks.single.id, 'square_1');
   });
 
   testWidgets('drops queued commands when the widget is disposed', (

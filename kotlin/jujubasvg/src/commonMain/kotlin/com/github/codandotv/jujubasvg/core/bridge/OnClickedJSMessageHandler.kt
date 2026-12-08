@@ -1,5 +1,6 @@
 package com.github.codandotv.jujubasvg.core.bridge
 
+import androidx.compose.runtime.State
 import com.github.codandotv.jujubasvg.model.NodeCoordinate
 import com.github.codandotv.jujubasvg.model.NodeInfo
 import com.multiplatform.webview.jsbridge.IJsMessageHandler
@@ -7,8 +8,16 @@ import com.multiplatform.webview.jsbridge.JsMessage
 import com.multiplatform.webview.web.WebViewNavigator
 import kotlinx.serialization.json.Json
 
+/**
+ * Forwards a clicked node to [onElementClick].
+ *
+ * The callback is read from a [State] rather than captured once, so the handler
+ * can stay registered for the lifetime of the WebView while the composable
+ * swaps the lambda on every recomposition: a callback that captures state
+ * always sees the latest values.
+ */
 internal class OnClickedJSMessageHandler(
-    private val onElementClick: (NodeInfo) -> Unit
+    private val onElementClick: State<(NodeInfo) -> Unit>
 ) : IJsMessageHandler {
     override fun methodName(): String {
         return METHOD_NAME
@@ -23,7 +32,7 @@ internal class OnClickedJSMessageHandler(
             val nodeClicked = Json.decodeFromString<NodeClicked>(
                 message.params
             )
-            onElementClick(
+            onElementClick.value(
                 NodeInfo(
                     id = nodeClicked.id,
                     elementPosition = NodeCoordinate(

@@ -53,7 +53,10 @@ fun JujubaSVG(
         )
     }
 
-    LaunchedEffect(key1 = Unit) {
+    // Keyed on the raw resource: switching to a different SVG must read the new
+    // resource and hand the new text to the composable. The previous SVG stays
+    // on screen until the new one is read, so the WebView does not flash blank.
+    LaunchedEffect(key1 = svgRawRes) {
         launch(Dispatchers.IO) {
             svgText = resources.openRawResource(svgRawRes).fileTextContent()
         }
