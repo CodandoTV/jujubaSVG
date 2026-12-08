@@ -153,6 +153,14 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// document instead of overwriting the newer one.
   int _loadGeneration = 0;
 
+  /// Generation of the document the WebView was last handed.
+  ///
+  /// Readiness is only accepted while this matches [_loadGeneration], so a
+  /// signal from a document that is being replaced cannot mark the new one
+  /// ready. Zero means nothing was issued yet: the first load has no replaced
+  /// document a signal could be misrouted to.
+  int _issuedGeneration = 0;
+
   _JujubaWebViewState();
 
   @override
@@ -231,6 +239,10 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
         .replaceFirst(htmlBaseJSMarker, baseJS)
         .replaceFirst(htmlSVGMarker, svgText);
 
+    // Record the generation before the document is handed over: readiness
+    // signals start arriving from this point on, and from here they belong to
+    // this document rather than the one it replaces.
+    _issuedGeneration = generation;
     await _controller.loadHtmlString(completeHtml);
   }
 
@@ -288,8 +300,24 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// the JavaScript channel; [NavigationDelegate.onPageFinished] is used as a
   /// fallback. Both are idempotent, so [JujubaSVGWidget.onPageReady] is called
   /// once.
-  void _markPageReady() {
-    if (_isPageReady || _isDisposed) return;
+  ///
+  /// A signal that arrives while a newer document is still being assembled
+  /// belongs to the document being replaced and is ignored: accepting it would
+  /// mark the new page ready and run the commands queued for the new SVG
+  /// against the old document. [force] is only used by the fallback timeout,
+  /// where the alternative is never running the queue.
+  void _markPageReady({bool force = false}) {
+    if (_isDisposed) return;
+
+    // A signal from a document that has been replaced belongs to the old page,
+    // which is still the issued one while the new document is assembled. On
+    // the first load nothing has been issued yet, so there is no old document
+    // a signal could be misrouted to and it is accepted.
+    final replacesIssuedDocument =
+        _issuedGeneration != 0 && _issuedGeneration != _loadGeneration;
+    if (!force && replacesIssuedDocument) return;
+
+    if (_isPageReady) return;
 
     _isPageReady = true;
     _readinessTimer?.cancel();
@@ -312,7 +340,7 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
       'JujubaSVG: the page did not report readiness within '
       '${_readinessFallbackTimeout.inSeconds}s; running queued commands anyway.',
     );
-    _markPageReady();
+    _markPageReady(force: true);
   }
 
   /// Runs the provided JavaScript command inside the WebView.

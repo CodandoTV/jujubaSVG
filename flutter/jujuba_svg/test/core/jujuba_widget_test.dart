@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -302,6 +305,81 @@ void main() {
       reason: 'the command queued for the previous SVG must be dropped',
     );
   });
+
+  testWidgets(
+    'ignores readiness from the replaced document before the new one is issued',
+    (tester) async {
+      var readyCalls = 0;
+      final commander = JujubaCommander();
+
+      // Holds the asset read of the new document, so the test controls the
+      // exact window in which the previous document is still the issued one.
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      Completer<void>? heldAssetRead;
+      var holdNextAssetRead = false;
+      messenger.setMockMessageHandler('flutter/assets', (message) async {
+        if (holdNextAssetRead) {
+          holdNextAssetRead = false;
+          heldAssetRead = Completer<void>();
+          await heldAssetRead!.future;
+        }
+        return ByteData.sublistView(
+          Uint8List.fromList(utf8.encode('// base_js.js')),
+        );
+      });
+      addTearDown(
+        () => messenger.setMockMessageHandler('flutter/assets', null),
+      );
+
+      await pumpSvgWidget(tester, commander, onPageReady: () => readyCalls++);
+      await pumpUntilHtmlLoaded(tester, 1);
+
+      rootBundle.clear();
+      holdNextAssetRead = true;
+      await pumpSvgWidget(
+        tester,
+        commander,
+        svg: '<svg id="root"><rect id="square_1" /></svg>',
+        onPageReady: () => readyCalls++,
+      );
+
+      final controller = platform.controller!;
+      expect(
+        controller.loadedHtml,
+        hasLength(1),
+        reason: 'the new document is still being assembled',
+      );
+
+      // The page that is being replaced finishes loading while the new
+      // document has not been handed to the WebView yet.
+      controller.simulatePageFinished();
+      await tester.pump();
+
+      expect(
+        readyCalls,
+        0,
+        reason: 'the replaced document must not mark the new page ready',
+      );
+
+      commander.execute(RemoveNode(id: 'from_new_svg'));
+      await tester.pump();
+
+      expect(
+        controller.executedJavaScript,
+        isEmpty,
+        reason: 'commands for the new SVG must wait for the new document',
+      );
+
+      heldAssetRead!.complete();
+      await pumpUntilHtmlLoaded(tester, 2);
+      controller.simulatePageReady();
+      await tester.pump();
+
+      expect(readyCalls, 1);
+      expect(controller.executedJavaScript, ['removeNode("from_new_svg");']);
+    },
+  );
 
   testWidgets('reports readiness for every loaded document', (tester) async {
     var readyCalls = 0;
