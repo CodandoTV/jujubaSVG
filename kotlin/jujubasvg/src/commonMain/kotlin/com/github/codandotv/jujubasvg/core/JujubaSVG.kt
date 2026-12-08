@@ -83,9 +83,11 @@ fun JujubaSVG(
         )
 
 
-        // Keyed on the commander as well: a caller that hands over a different
-        // one must move the subscription instead of keeping the previous one.
-        LaunchedEffect(webViewState.isLoading, commander) {
+        // Keyed on the commander and the background color: a caller that hands
+        // over a different commander must move the subscription instead of
+        // keeping the previous one, and a new background color must be applied
+        // to the root again.
+        LaunchedEffect(webViewState.isLoading, commander, backgroundColor) {
             if(webViewState.isLoading.not()) {
                 commander.execute(
                     Command.UpdateRootBackgroundColor(color = backgroundColor)
