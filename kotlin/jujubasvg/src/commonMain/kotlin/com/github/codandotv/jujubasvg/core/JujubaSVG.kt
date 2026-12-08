@@ -22,7 +22,7 @@ import com.multiplatform.webview.jsbridge.WebViewJsBridge
 import com.multiplatform.webview.web.WebView
 import com.multiplatform.webview.web.rememberWebViewStateWithHTMLData
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 
 @Suppress("LongMethod")
 @Composable
@@ -48,6 +48,19 @@ fun JujubaSVG(
         )
     }
 
+    // The template and the bridge script do not depend on the SVG: read them
+    // once per widget lifetime, so switching the SVG only rebuilds the
+    // document from them.
+    var templateLines by remember { mutableStateOf<List<String>?>(null) }
+    var jsCode by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.Default) {
+            templateLines = Res.readBytes("files/jujuba.html").fileTextLines()
+            jsCode = Res.readBytes("files/base_js.js").fileTextContent()
+        }
+    }
+
     // Keyed on svgText: a new SVG rebuilds the document. The reload is not done
     // here: it relies on rememberWebViewStateWithHTMLData reassigning
     // state.content, which compose-webview-multiplatform reloads inside WebView
@@ -55,18 +68,17 @@ fun JujubaSVG(
     // the JS bridge once the loading state is Finished. A dependency bump that
     // drops either step would silently stop the reload: commonTest has no
     // Compose UI harness to exercise these effect keys.
-    LaunchedEffect(svgText) {
-        val jsCodeDeferred = async(Dispatchers.Default) {
-            Res.readBytes("files/base_js.js").fileTextContent()
-        }
+    LaunchedEffect(svgText, templateLines, jsCode) {
+        val lines = templateLines ?: return@LaunchedEffect
+        val script = jsCode ?: return@LaunchedEffect
 
-        htmlCode = async(Dispatchers.Default) {
+        htmlCode = withContext(Dispatchers.Default) {
             JujubaHtml.build(
                 svgText = svgText,
-                templateLines = Res.readBytes("files/jujuba.html").fileTextLines(),
-                jsCode = jsCodeDeferred.await(),
+                templateLines = lines,
+                jsCode = script,
             )
-        }.await()
+        }
     }
 
     if (htmlCode != null) {
