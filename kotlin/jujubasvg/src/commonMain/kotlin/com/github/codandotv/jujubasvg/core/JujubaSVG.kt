@@ -48,8 +48,13 @@ fun JujubaSVG(
         )
     }
 
-    // Keyed on svgText: a new SVG rebuilds the document, and the WebView state
-    // reloads in place once its content changes.
+    // Keyed on svgText: a new SVG rebuilds the document. The reload is not done
+    // here: it relies on rememberWebViewStateWithHTMLData reassigning
+    // state.content, which compose-webview-multiplatform reloads inside WebView
+    // through `snapshotFlow { state.content }`, and on the library re-injecting
+    // the JS bridge once the loading state is Finished. A dependency bump that
+    // drops either step would silently stop the reload: commonTest has no
+    // Compose UI harness to exercise these effect keys.
     LaunchedEffect(svgText) {
         val jsCodeDeferred = async(Dispatchers.Default) {
             Res.readBytes("files/base_js.js").fileTextContent()
