@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
 import com.github.codandotv.jujubasvg.core.bridge.OnClickedJSMessageHandler
 import com.github.codandotv.jujubasvg.core.commander.Command
+import com.github.codandotv.jujubasvg.core.commander.CommandFailureReason
 import com.github.codandotv.jujubasvg.core.commander.CommandResult
 import com.github.codandotv.jujubasvg.core.commander.JujubaCommander
 import com.github.codandotv.jujubasvg.core.ext.fileTextContent
@@ -25,6 +26,23 @@ import com.multiplatform.webview.web.rememberWebViewStateWithHTMLData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/**
+ * Renders [svgText] in a WebView and executes the commands emitted by
+ * [commander].
+ *
+ * @param svgText The SVG markup to render.
+ * @param commander The command dispatcher the composable listens to.
+ * @param onElementClick Invoked when an SVG element is clicked. The latest
+ * lambda is always the one invoked.
+ * @param modifier Modifier applied to the WebView.
+ * @param backgroundColor The background color applied to the document root.
+ * @param onCommandResult Invoked with the outcome of every command, so a
+ * command for a missing id can be observed as a [CommandResult.Failure] with
+ * [CommandFailureReason.NodeNotFound] instead of failing inside the WebView.
+ * The return value of a [Command.CustomCommand] is not reported. The root
+ * background color command that the composable applies on load is reported
+ * too, with a `null` id.
+ */
 @Suppress("LongMethod", "LongParameterList")
 @Composable
 fun JujubaSVG(

@@ -31,6 +31,12 @@ internal fun InputStream.fileTextContent(): String {
     return content.toString()
 }
 
+/**
+ * Android overload of [JujubaSVG] that reads the SVG markup from [svgRawRes].
+ *
+ * @param svgRawRes Raw resource containing the SVG markup.
+ * @param onCommandResult Same contract as the `svgText` overload.
+ */
 @Suppress("LongParameterList")
 @Composable
 fun JujubaSVG(
