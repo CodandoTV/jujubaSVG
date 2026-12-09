@@ -72,10 +72,6 @@ class FakePlatformWebViewController extends PlatformWebViewController {
   /// to the JSON string `base_js.js` would return for the command under test.
   Object javascriptResult = '';
 
-  /// When set, builds the [runJavaScriptReturningResult] value from the script
-  /// being executed, taking precedence over [javascriptResult].
-  Object Function(String javaScript)? javascriptResultBuilder;
-
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
 
@@ -117,7 +113,7 @@ class FakePlatformWebViewController extends PlatformWebViewController {
     }
 
     executedJavaScript.add(javaScript);
-    return javascriptResultBuilder?.call(javaScript) ?? javascriptResult;
+    return javascriptResult;
   }
 
   /// Simulates the page announcing that it is ready to receive commands, as
