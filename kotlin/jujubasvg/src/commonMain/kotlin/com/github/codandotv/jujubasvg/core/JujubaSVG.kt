@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import co.touchlab.kermit.Logger
 import com.github.codandotv.jujubasvg.core.bridge.OnClickedJSMessageHandler
 import com.github.codandotv.jujubasvg.core.commander.Command
 import com.github.codandotv.jujubasvg.core.commander.CommandFailureReason
@@ -140,33 +139,15 @@ fun JujubaSVG(
                 )
                 commander.command.collect {jsCommand ->
                     jsBridge.webView?.evaluateJavaScript(jsCommand) { rawResult ->
-                        val commandResult = CommandResult.parse(rawResult)
-
-                        when (commandResult) {
-                            // A rejected command is recoverable: the id may be
-                            // the only thing that is wrong, and the app already
-                            // receives the result through onCommandResult, so it
-                            // is logged at warning level instead of error.
-                            is CommandResult.Failure -> Logger.w {
-                                buildString {
-                                    append("JujubaSVG: $jsCommand failed")
-                                    commandResult.code?.let { append(": $it") }
-                                    commandResult.id?.let { append(" (id: $it)") }
-                                }
-                            }
-
-                            is CommandResult.Success -> Logger.d {
-                                "JujubaSVG: $jsCommand -> ${commandResult.id}"
-                            }
-
-                            null -> Logger.d {
-                                "JujubaSVG: $jsCommand -> result: $rawResult"
-                            }
-                        }
-
-                        if (commandResult != null && isActive) {
-                            currentOnCommandResult.value?.invoke(commandResult)
-                        }
+                        // The callback is remembered once, so both values are
+                        // read here, when the result arrives: the latest lambda
+                        // from its state, and the disposal flag.
+                        reportCommandResult(
+                            jsCommand = jsCommand,
+                            rawResult = rawResult,
+                            isActive = isActive,
+                            onCommandResult = currentOnCommandResult.value,
+                        )
                     }
                 }
             }
