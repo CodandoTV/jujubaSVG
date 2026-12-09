@@ -54,7 +54,7 @@ JujubaSVGWidget(
 The failure reasons are `nodeNotFound` (there is no element with that id), `svgNotFound` (the document has no root `<svg>`) and `unknown` (a newer error code, still available verbatim in `code`).
 
 !!! note "CustomCommand results are not reported"
-    A `CustomCommand` runs verbatim, and its return value is not a jujubaSVG result, so `onCommandResult` does not report it.
+    A `CustomCommand` runs verbatim, and its return value is not a jujubaSVG result, so `onCommandResult` does not report it. Every jujubaSVG result carries a `jujuba` discriminator (`{"jujuba":1,"ok":true,...}`), and a payload without it is ignored, so a custom value cannot be mistaken for a command result.
 
 The root `<svg>` is resolved once when the document loads and reused by every command, so documents with nested `<svg>` elements keep working without a lookup per command.
 

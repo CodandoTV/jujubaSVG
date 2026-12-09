@@ -70,7 +70,10 @@ function loadBaseJS (page) {
 
 function decode (result) {
   assert.equal(typeof result, 'string', 'commands must return a JSON string')
-  return JSON.parse(result)
+  const payload = JSON.parse(result)
+  assert.equal(payload.jujuba, 1, 'a result must carry the jujuba discriminator')
+  delete payload.jujuba
+  return payload
 }
 
 function circlePage () {
@@ -119,6 +122,18 @@ test('updateRootBackgroundColor reports success without an id', () => {
 
   assert.deepEqual(decode(js.updateRootBackgroundColor('#abcdef')), { ok: true })
   assert.equal(page.body.style.backgroundColor, '#abcdef')
+})
+
+test('every result carries the jujuba discriminator', () => {
+  const { page } = circlePage()
+  const js = loadBaseJS(page)
+
+  const succeeded = JSON.parse(js.updateBackgroundColor('circle_1', '#00ff00'))
+  const failed = JSON.parse(js.updateBackgroundColor('missing', '#00ff00'))
+
+  assert.equal(succeeded.jujuba, 1)
+  assert.equal(failed.jujuba, 1)
+  assert.equal(failed.error, 'NODE_NOT_FOUND')
 })
 
 test('a missing id returns a structured failure instead of throwing', () => {

@@ -10,13 +10,13 @@ class CommandResultTest {
     fun parse_plainSuccess_returnsSuccessWithId() {
         assertEquals(
             CommandResult.Success(id = "circle_1"),
-            CommandResult.parse("""{"ok":true,"id":"circle_1"}"""),
+            CommandResult.parse("""{"jujuba":1,"ok":true,"id":"circle_1"}"""),
         )
     }
 
     @Test
     fun parse_jsonEncodedStringResult_unwrapsTheAndroidEncoding() {
-        val androidResult = "\"{\\\"ok\\\":true,\\\"id\\\":\\\"circle_1\\\"}\""
+        val androidResult = "\"{\\\"jujuba\\\":1,\\\"ok\\\":true,\\\"id\\\":\\\"circle_1\\\"}\""
 
         assertEquals(
             CommandResult.Success(id = "circle_1"),
@@ -28,7 +28,7 @@ class CommandResultTest {
     fun parse_successWithoutId_returnsSuccessWithNullId() {
         assertEquals(
             CommandResult.Success(id = null),
-            CommandResult.parse("""{"ok":true}"""),
+            CommandResult.parse("""{"jujuba":1,"ok":true}"""),
         )
     }
 
@@ -40,7 +40,7 @@ class CommandResultTest {
                 code = "NODE_NOT_FOUND",
                 id = "missing",
             ),
-            CommandResult.parse("""{"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}"""),
+            CommandResult.parse("""{"jujuba":1,"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}"""),
         )
     }
 
@@ -52,7 +52,7 @@ class CommandResultTest {
                 code = "SVG_NOT_FOUND",
                 id = null,
             ),
-            CommandResult.parse("""{"ok":false,"error":"SVG_NOT_FOUND"}"""),
+            CommandResult.parse("""{"jujuba":1,"ok":false,"error":"SVG_NOT_FOUND"}"""),
         )
     }
 
@@ -64,7 +64,7 @@ class CommandResultTest {
                 code = "SOMETHING_NEW",
                 id = "circle_1",
             ),
-            CommandResult.parse("""{"ok":false,"error":"SOMETHING_NEW","id":"circle_1"}"""),
+            CommandResult.parse("""{"jujuba":1,"ok":false,"error":"SOMETHING_NEW","id":"circle_1"}"""),
         )
     }
 
@@ -78,7 +78,19 @@ class CommandResultTest {
 
     @Test
     fun parse_payloadWithoutOk_returnsNull() {
-        assertNull(CommandResult.parse("""{"id":"circle_1"}"""))
+        assertNull(CommandResult.parse("""{"jujuba":1,"id":"circle_1"}"""))
+    }
+
+    @Test
+    fun parse_payloadWithoutDiscriminator_returnsNull() {
+        assertNull(CommandResult.parse("""{"ok":true,"id":"circle_1"}"""))
+        assertNull(CommandResult.parse("""{"ok":false,"error":"NODE_NOT_FOUND"}"""))
+    }
+
+    @Test
+    fun parse_payloadWithAnotherDiscriminator_returnsNull() {
+        assertNull(CommandResult.parse("""{"jujuba":2,"ok":true,"id":"circle_1"}"""))
+        assertNull(CommandResult.parse("""{"jujuba":"1","ok":true,"id":"circle_1"}"""))
     }
 
     @Test

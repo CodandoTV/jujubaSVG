@@ -575,7 +575,7 @@ void main() {
     await pumpUntilHtmlLoaded(tester, 1);
 
     final controller = platform.controller!;
-    controller.javascriptResult = '{"ok":true,"id":"circle_1"}';
+    controller.javascriptResult = '{"jujuba":1,"ok":true,"id":"circle_1"}';
     commander
         .execute(UpdateBackgroundColor(id: 'circle_1', colorHex: '#00FF00'));
     await tester.pump();
@@ -596,7 +596,7 @@ void main() {
 
     final controller = platform.controller!;
     controller.javascriptResult =
-        '{"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}';
+        '{"jujuba":1,"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}';
     commander.execute(UpdateStrokeColor(id: 'missing', colorHex: '#FFFFFF'));
     await tester.pump();
 
@@ -619,7 +619,9 @@ void main() {
     await pumpUntilHtmlLoaded(tester, 1);
 
     final controller = platform.controller!;
-    controller.javascriptResult = jsonEncode('{"ok":true,"id":"circle_1"}');
+    controller.javascriptResult = jsonEncode(
+      '{"jujuba":1,"ok":true,"id":"circle_1"}',
+    );
     commander.execute(RemoveNode(id: 'circle_1'));
     await tester.pump();
 
@@ -639,7 +641,7 @@ void main() {
     await pumpUntilHtmlLoaded(tester, 1);
 
     final controller = platform.controller!;
-    controller.javascriptResult = '{"ok":true,"id":"ignored"}';
+    controller.javascriptResult = '{"jujuba":1,"ok":true,"id":"ignored"}';
     commander.execute(RemoveNode(id: 'first'));
     commander.execute(RemoveNode(id: 'second'));
     await tester.pump();
@@ -663,14 +665,18 @@ void main() {
     await pumpUntilHtmlLoaded(tester, 1);
 
     final controller = platform.controller!;
-    controller.javascriptResult = '42';
-    commander.execute(CustomCommand(jsCode: '41 + 1;'));
+    controller.javascriptResult = '{"ok":true,"id":"phantom"}';
+    commander.execute(
+      CustomCommand(jsCode: 'JSON.stringify({ok: true, id: "phantom"});'),
+    );
     await tester.pump();
 
     controller.simulatePageReady();
     await tester.pump();
 
-    expect(controller.executedJavaScript, ['41 + 1;']);
+    expect(controller.executedJavaScript, [
+      'JSON.stringify({ok: true, id: "phantom"});',
+    ]);
     expect(results, isEmpty);
     expect(tester.takeException(), isNull);
   });

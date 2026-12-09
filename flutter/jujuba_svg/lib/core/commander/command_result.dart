@@ -7,6 +7,10 @@ import 'dart:convert';
 /// that targets an id that is not in the document completes with
 /// [CommandFailed] and [CommandFailureReason.nodeNotFound] instead of failing
 /// silently.
+///
+/// A result is tagged with the `jujuba` discriminator
+/// (`{"jujuba":1,"ok":true,...}`), and the parser ignores any payload without
+/// it, so the return value of a `CustomCommand` is never reported as a result.
 sealed class CommandResult {
   /// Creates a command result.
   const CommandResult();
@@ -15,13 +19,15 @@ sealed class CommandResult {
   /// `WebViewController.runJavaScriptReturningResult`.
   ///
   /// The platform encodings differ: Android returns the JSON string quoted and
-  /// escaped (`"{\"ok\":true}"`), WebKit returns the string itself
-  /// (`{"ok":true}`), and a bridged object may arrive as a [Map]. This method
-  /// unwraps at most one JSON-string layer and returns `null` for a value that
-  /// is not a jujubaSVG result, such as the return value of a `CustomCommand`.
+  /// escaped (`"{\"jujuba\":1,\"ok\":true}"`), WebKit returns the string
+  /// itself (`{"jujuba":1,"ok":true}`), and a bridged object may arrive as a
+  /// [Map]. This method unwraps at most one JSON-string layer, requires the
+  /// `jujuba` discriminator, and returns `null` for a value that is not a
+  /// jujubaSVG result, such as the return value of a `CustomCommand`.
   static CommandResult? fromJavaScriptResult(Object? result) {
     final payload = _decodePayload(result);
     if (payload is! Map) return null;
+    if (payload['jujuba'] != 1) return null;
 
     final ok = payload['ok'];
     if (ok is! bool) return null;

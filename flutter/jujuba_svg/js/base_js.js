@@ -1,6 +1,7 @@
-// Every command returns a JSON string so the host can tell whether it was
-// applied: `{"ok":true,"id":"<elementId>"}` on success, and
-// `{"ok":false,"error":"NODE_NOT_FOUND","id":"<elementId>"}` (or
+// Every command returns a JSON string tagged with the `jujuba` discriminator,
+// so the host can tell a result apart from an arbitrary value a custom command
+// returns: `{"jujuba":1,"ok":true,"id":"<elementId>"}` on success, and
+// `{"jujuba":1,"ok":false,"error":"NODE_NOT_FOUND","id":"<elementId>"}` (or
 // `"SVG_NOT_FOUND"` when the document has no root <svg>) on failure. A missing
 // node is a result, never an exception, so the WebView console stays clean and
 // the app can react to it.
@@ -28,13 +29,13 @@ function _getJujubaNodeById (elementId) {
 }
 
 function _jujubaSuccess (elementId) {
-  if (elementId === undefined) return JSON.stringify({ ok: true })
-  return JSON.stringify({ ok: true, id: elementId })
+  if (elementId === undefined) return JSON.stringify({ jujuba: 1, ok: true })
+  return JSON.stringify({ jujuba: 1, ok: true, id: elementId })
 }
 
 function _jujubaFailure (error, elementId) {
-  if (elementId === undefined) return JSON.stringify({ ok: false, error: error })
-  return JSON.stringify({ ok: false, error: error, id: elementId })
+  if (elementId === undefined) return JSON.stringify({ jujuba: 1, ok: false, error: error })
+  return JSON.stringify({ jujuba: 1, ok: false, error: error, id: elementId })
 }
 
 function updateBackgroundColor (elementId, color) {

@@ -14,7 +14,7 @@ class CommandResultReportingTest {
 
         val result = reportCommandResult(
             jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = """{"ok":true,"id":"circle_1"}""",
+            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
             isActive = true,
             onCommandResult = { forwarded += it },
         )
@@ -29,7 +29,7 @@ class CommandResultReportingTest {
 
         reportCommandResult(
             jsCommand = "removeNode('missing')",
-            rawResult = """{"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}""",
+            rawResult = """{"jujuba":1,"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}""",
             isActive = true,
             onCommandResult = { forwarded += it },
         )
@@ -52,7 +52,7 @@ class CommandResultReportingTest {
 
         reportCommandResult(
             jsCommand = "removeNode('circle_1')",
-            rawResult = """{"ok":false,"error":"SOMETHING_NEW"}""",
+            rawResult = """{"jujuba":1,"ok":false,"error":"SOMETHING_NEW"}""",
             isActive = true,
             onCommandResult = { forwarded += it },
         )
@@ -73,7 +73,7 @@ class CommandResultReportingTest {
 
         val result = reportCommandResult(
             jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = "\"{\\\"ok\\\":true,\\\"id\\\":\\\"circle_1\\\"}\"",
+            rawResult = "\"{\\\"jujuba\\\":1,\\\"ok\\\":true,\\\"id\\\":\\\"circle_1\\\"}\"",
             isActive = true,
             onCommandResult = { forwarded += it },
         )
@@ -88,7 +88,7 @@ class CommandResultReportingTest {
 
         val result = reportCommandResult(
             jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = """{"ok":true,"id":"circle_1"}""",
+            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
             isActive = false,
             onCommandResult = { forwarded += it },
         )
@@ -103,7 +103,7 @@ class CommandResultReportingTest {
 
         val result = reportCommandResult(
             jsCommand = "JSON.stringify({custom: true})",
-            rawResult = """{"custom":true}""",
+            rawResult = """{"ok":true,"id":"phantom"}""",
             isActive = true,
             onCommandResult = { forwarded += it },
         )
@@ -128,7 +128,7 @@ class CommandResultReportingTest {
     fun reportCommandResult_noCallback_doesNotThrow() {
         val result = reportCommandResult(
             jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = """{"ok":true,"id":"circle_1"}""",
+            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
             isActive = true,
             onCommandResult = null,
         )

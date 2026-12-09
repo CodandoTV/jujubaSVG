@@ -3,8 +3,10 @@ package com.github.codandotv.jujubasvg.core.commander
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -15,6 +17,11 @@ import kotlinx.serialization.json.jsonPrimitive
  * result and jujubaSVG parses it into one of the subclasses. A command that
  * targets an id that is not in the document completes with [Failure] and
  * [CommandFailureReason.NodeNotFound] instead of failing silently.
+ *
+ * A result is tagged with the `jujuba` discriminator
+ * (`{"jujuba":1,"ok":true,...}`), and the parser ignores any payload without
+ * it, so the return value of a [Command.CustomCommand] is never reported as a
+ * command result.
  */
 public sealed class CommandResult {
 
@@ -45,6 +52,8 @@ public sealed class CommandResult {
 
     internal companion object {
 
+        private const val DISCRIMINATOR = "jujuba"
+        private const val DISCRIMINATOR_VALUE = 1
         private const val NODE_NOT_FOUND = "NODE_NOT_FOUND"
         private const val SVG_NOT_FOUND = "SVG_NOT_FOUND"
 
@@ -56,8 +65,9 @@ public sealed class CommandResult {
          * Android reports a JavaScript string as a JSON-encoded string, while
          * iOS reports the text itself, so at most one JSON-string layer is
          * unwrapped before the payload is read. Returns `null` when [rawResult]
-         * is not a jujubaSVG result, for example the return value of a
-         * [Command.CustomCommand].
+         * is not a jujubaSVG result, including the return value of a
+         * [Command.CustomCommand] that happens to look like one: a result must
+         * carry the `jujuba` discriminator.
          */
         internal fun parse(rawResult: String?): CommandResult? {
             val text = rawResult?.trim().orEmpty()
@@ -73,7 +83,14 @@ public sealed class CommandResult {
             return json.parseToJsonElement(unwrapped).jsonObject
         }
 
+        private fun JsonObject.hasJujubaDiscriminator(): Boolean {
+            val discriminator = this[DISCRIMINATOR] as? JsonPrimitive ?: return false
+            return discriminator.isString.not() && discriminator.intOrNull == DISCRIMINATOR_VALUE
+        }
+
         private fun JsonObject.toCommandResult(): CommandResult? {
+            if (hasJujubaDiscriminator().not()) return null
+
             val ok = this["ok"]?.jsonPrimitive?.booleanOrNull
             val id = this["id"]?.jsonPrimitive?.contentOrNull
             val code = this["error"]?.jsonPrimitive?.contentOrNull
