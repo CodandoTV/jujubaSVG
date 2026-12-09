@@ -4,6 +4,60 @@ jujubaSVG already provides some commands. This page we will demonstrate how to u
 
 !!!tip "Support added — Kotlin v1.3.0+ (KMP from v1.4.0) / Flutter v1.1.0+"
 
+## Command results
+
+Every command returns a structured result, and jujubaSVG reports it to your app through `onCommandResult`. A command for an id that is not in the SVG no longer fails inside the WebView: it completes with a failure that names the reason.
+
+```kotlin
+// KOTLIN
+JujubaSVG(
+    svgText = svgText,
+    commander = jujubaCommander,
+    onElementClick = { },
+    onCommandResult = { result ->
+        when (result) {
+            is CommandResult.Success -> {
+                // The command was applied to result.id.
+            }
+            is CommandResult.Failure -> when (result.reason) {
+                CommandFailureReason.NodeNotFound -> {
+                    // No element with result.id exists in the SVG.
+                }
+                CommandFailureReason.SvgNotFound -> {
+                    // The document has no root <svg> element.
+                }
+                CommandFailureReason.Unknown -> {
+                    // A newer error; the raw value is in result.code.
+                }
+            }
+        }
+    },
+)
+```
+
+```dart
+// DART
+JujubaSVGWidget(
+  svgText: svgText,
+  commander: commander,
+  onElementClick: (nodeInfo) {},
+  onCommandResult: (result) {
+    if (result is CommandFailed) {
+      // result.reason is nodeNotFound, svgNotFound or unknown.
+    } else if (result is CommandSucceeded) {
+      // The command was applied to result.id.
+    }
+  },
+);
+```
+
+The failure reasons are `nodeNotFound` (there is no element with that id), `svgNotFound` (the document has no root `<svg>`) and `unknown` (a newer error code, still available verbatim in `code`).
+
+!!! note "CustomCommand results are not reported"
+    A `CustomCommand` runs verbatim, and its return value is not a jujubaSVG result, so `onCommandResult` does not report it.
+
+The root `<svg>` is resolved once when the document loads and reused by every command, so documents with nested `<svg>` elements keep working without a lookup per command.
+
 ## Custom command
 
 If you need to specify a custom command that is not provided by jujubaSVG, you can use `CustomCommand`.
