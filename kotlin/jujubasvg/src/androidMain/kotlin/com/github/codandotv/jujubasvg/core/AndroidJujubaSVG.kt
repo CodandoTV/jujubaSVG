@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import com.github.codandotv.jujubasvg.core.commander.CommandResult
 import com.github.codandotv.jujubasvg.core.commander.JujubaCommander
 import com.github.codandotv.jujubasvg.model.NodeInfo
 import kotlinx.coroutines.Dispatchers
@@ -30,13 +31,15 @@ internal fun InputStream.fileTextContent(): String {
     return content.toString()
 }
 
+@Suppress("LongParameterList")
 @Composable
 fun JujubaSVG(
     @RawRes svgRawRes: Int,
     commander: JujubaCommander,
     onElementClick: (NodeInfo) -> Unit,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = Color.White
+    backgroundColor: Color = Color.White,
+    onCommandResult: ((CommandResult) -> Unit)? = null
 ) {
     var svgText: String? by remember {
         mutableStateOf(null)
@@ -50,6 +53,7 @@ fun JujubaSVG(
             onElementClick = onElementClick,
             modifier = modifier,
             backgroundColor = backgroundColor,
+            onCommandResult = onCommandResult,
         )
     }
 

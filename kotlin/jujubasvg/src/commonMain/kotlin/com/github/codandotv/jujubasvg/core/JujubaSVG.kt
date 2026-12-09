@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
 import com.github.codandotv.jujubasvg.core.bridge.OnClickedJSMessageHandler
 import com.github.codandotv.jujubasvg.core.commander.Command
+import com.github.codandotv.jujubasvg.core.commander.CommandResult
 import com.github.codandotv.jujubasvg.core.commander.JujubaCommander
 import com.github.codandotv.jujubasvg.core.ext.fileTextContent
 import com.github.codandotv.jujubasvg.core.ext.fileTextLines
@@ -24,23 +25,33 @@ import com.multiplatform.webview.web.rememberWebViewStateWithHTMLData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-@Suppress("LongMethod")
+@Suppress("LongMethod", "LongParameterList")
 @Composable
 fun JujubaSVG(
     svgText: String,
     commander: JujubaCommander,
     onElementClick: (NodeInfo) -> Unit,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = Color.White
+    backgroundColor: Color = Color.White,
+    onCommandResult: ((CommandResult) -> Unit)? = null
 ) {
     var htmlCode by remember {
         mutableStateOf<String?>(null)
     }
 
+    // Whether the WebView is still part of the composition. A JavaScript result
+    // may arrive after the composable is disposed, and the callback must not
+    // run then.
+    var isActive by remember { mutableStateOf(true) }
+
     // The handler is remembered once, so it must read the lambda through a
     // state that every recomposition updates; otherwise a callback capturing
     // state would keep reporting the values from the first composition.
     val currentOnElementClick = rememberUpdatedState(onElementClick)
+
+    // Same for the command result callback: it is remembered once by the
+    // WebView callback, so it reads the latest lambda from a state.
+    val currentOnCommandResult = rememberUpdatedState(onCommandResult)
 
     val jsMessageHandler = remember {
         OnClickedJSMessageHandler(
@@ -110,9 +121,26 @@ fun JujubaSVG(
                     Command.UpdateRootBackgroundColor(color = backgroundColor)
                 )
                 commander.command.collect {jsCommand ->
-                    jsBridge.webView?.evaluateJavaScript(jsCommand) {
-                        Logger.d {
-                            "WebviewComponent: $jsCommand -> result: $it"
+                    jsBridge.webView?.evaluateJavaScript(jsCommand) { rawResult ->
+                        val commandResult = CommandResult.parse(rawResult)
+
+                        when (commandResult) {
+                            is CommandResult.Failure -> Logger.e {
+                                "JujubaSVG: $jsCommand failed: " +
+                                    "${commandResult.code} ${commandResult.id}"
+                            }
+
+                            is CommandResult.Success -> Logger.d {
+                                "JujubaSVG: $jsCommand -> ${commandResult.id}"
+                            }
+
+                            null -> Logger.d {
+                                "JujubaSVG: $jsCommand -> result: $rawResult"
+                            }
+                        }
+
+                        if (commandResult != null && isActive) {
+                            currentOnCommandResult.value?.invoke(commandResult)
                         }
                     }
                 }
@@ -121,6 +149,7 @@ fun JujubaSVG(
 
         DisposableEffect(Unit) {
             onDispose {
+                isActive = false
                 jsBridge.unregister(jsMessageHandler)
             }
         }
