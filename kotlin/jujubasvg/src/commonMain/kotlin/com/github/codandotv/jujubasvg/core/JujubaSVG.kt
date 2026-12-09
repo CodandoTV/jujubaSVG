@@ -143,9 +143,16 @@ fun JujubaSVG(
                         val commandResult = CommandResult.parse(rawResult)
 
                         when (commandResult) {
-                            is CommandResult.Failure -> Logger.e {
-                                "JujubaSVG: $jsCommand failed: " +
-                                    "${commandResult.code} ${commandResult.id}"
+                            // A rejected command is recoverable: the id may be
+                            // the only thing that is wrong, and the app already
+                            // receives the result through onCommandResult, so it
+                            // is logged at warning level instead of error.
+                            is CommandResult.Failure -> Logger.w {
+                                buildString {
+                                    append("JujubaSVG: $jsCommand failed")
+                                    commandResult.code?.let { append(": $it") }
+                                    commandResult.id?.let { append(" (id: $it)") }
+                                }
                             }
 
                             is CommandResult.Success -> Logger.d {
