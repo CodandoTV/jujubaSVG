@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Commands sent for an id that does not exist now return a structured result instead of throwing a `TypeError` inside the WebView; the new optional `JujubaSVGWidget.onCommandResult` reports `CommandSucceeded` and `CommandFailed` (with `nodeNotFound`/`svgNotFound`) to the app
+- The root `<svg>` is captured once when the document loads instead of being looked up on every command, and it keeps resolving nodes inside nested `<svg>` elements
 - Queue commands issued while the SVG page is still loading, so commands executed right after the widget is mounted are no longer dropped and no longer fail with `updateBackgroundColor is not defined`
 - Raise the minimum Dart SDK to 3.9 and Flutter to 3.35, required by `webview_flutter_platform_interface` 2.15
 - Add an optional `onPageReady` callback to `JujubaSVGWidget`, invoked once the page can receive commands, so apps can show a loading indicator instead of a blank WebView

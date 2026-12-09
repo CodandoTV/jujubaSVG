@@ -66,6 +66,16 @@ class FakePlatformWebViewController extends PlatformWebViewController {
   /// test can exercise the widget's error handling.
   bool failNextJavaScript = false;
 
+  /// The value returned by [runJavaScriptReturningResult].
+  ///
+  /// Defaults to an empty string, which is not a jujubaSVG result. Tests set it
+  /// to the JSON string `base_js.js` would return for the command under test.
+  Object javascriptResult = '';
+
+  /// When set, builds the [runJavaScriptReturningResult] value from the script
+  /// being executed, taking precedence over [javascriptResult].
+  Object Function(String javaScript)? javascriptResultBuilder;
+
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
 
@@ -107,7 +117,7 @@ class FakePlatformWebViewController extends PlatformWebViewController {
     }
 
     executedJavaScript.add(javaScript);
-    return '';
+    return javascriptResultBuilder?.call(javaScript) ?? javascriptResult;
   }
 
   /// Simulates the page announcing that it is ready to receive commands, as

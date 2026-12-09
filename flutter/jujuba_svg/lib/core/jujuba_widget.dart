@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:jujuba_svg/core/commander/command_result.dart';
 import 'package:jujuba_svg/core/commander/jujuba_commander.dart';
 import 'package:jujuba_svg/core/constants.dart';
 import 'package:jujuba_svg/model/node_info.dart';
@@ -71,6 +72,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 ///   passed to a rebuild is the one that gets invoked.
 /// - [onPageReady]: Optional callback invoked once the page can receive
 ///   commands, so a loading indicator can be replaced by the rendered SVG.
+/// - [onCommandResult]: Optional callback invoked with the outcome of every
+///   command jujubaSVG executes, so a missing id is observable instead of
+///   failing inside the WebView.
 ///
 /// ---
 ///
@@ -99,6 +103,19 @@ class JujubaSVGWidget extends StatefulWidget {
   /// disposed.
   final VoidCallback? onPageReady;
 
+  /// Called after jujubaSVG executes a command, with the outcome reported by
+  /// the JavaScript layer.
+  ///
+  /// The callback receives a [CommandSucceeded] when the command was applied
+  /// and a [CommandFailed] when it was rejected — for example
+  /// [CommandFailureReason.nodeNotFound] for an id that is not in the SVG.
+  /// Results are reported in the order the commands were executed.
+  ///
+  /// The return value of a `CustomCommand` is not a jujubaSVG result, so it is
+  /// not reported here. A callback that throws is logged and does not stop the
+  /// queued commands behind it.
+  final void Function(CommandResult)? onCommandResult;
+
   /// Creates a [JujubaSVGWidget].
   const JujubaSVGWidget({
     super.key,
@@ -106,6 +123,7 @@ class JujubaSVGWidget extends StatefulWidget {
     required this.commander,
     required this.onElementClick,
     this.onPageReady,
+    this.onCommandResult,
   });
 
   @override
@@ -345,15 +363,49 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
 
   /// Runs the provided JavaScript command inside the WebView.
   ///
-  /// A failing command is logged and does not block the commands behind it.
+  /// The command's structured result is logged and forwarded through
+  /// [JujubaSVGWidget.onCommandResult]. A command that throws or times out is
+  /// logged and does not block the commands behind it.
   Future<void> _runJavascript(String jsCommand) async {
     try {
       final result = await _controller
           .runJavaScriptReturningResult(jsCommand)
           .timeout(_commandTimeout);
-      debugPrint(result.toString());
+      _reportCommandResult(CommandResult.fromJavaScriptResult(result), result);
     } catch (error) {
       debugPrint('JujubaSVG: could not run "$jsCommand": $error');
+    }
+  }
+
+  /// Logs a command result and forwards it to
+  /// [JujubaSVGWidget.onCommandResult].
+  ///
+  /// [rawResult] only feeds the log line of a value that is not a jujubaSVG
+  /// result, so a `CustomCommand` return value stays visible while it is not
+  /// mistaken for a jujubaSVG outcome.
+  void _reportCommandResult(CommandResult? commandResult, Object? rawResult) {
+    if (commandResult == null) {
+      debugPrint(rawResult.toString());
+      return;
+    }
+
+    switch (commandResult) {
+      case CommandFailed():
+        final errorCode = commandResult.code ?? 'UNKNOWN';
+        final id = commandResult.id;
+        debugPrint(
+          'JujubaSVG: command failed: $errorCode${id == null ? '' : ' (id: $id)'}',
+        );
+      case CommandSucceeded():
+        debugPrint('JujubaSVG: command succeeded: ${commandResult.id}');
+    }
+
+    if (_isDisposed) return;
+
+    try {
+      widget.onCommandResult?.call(commandResult);
+    } catch (error) {
+      debugPrint('JujubaSVG: onCommandResult threw: $error');
     }
   }
 
