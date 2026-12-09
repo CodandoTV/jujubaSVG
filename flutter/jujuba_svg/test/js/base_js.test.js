@@ -175,16 +175,29 @@ for (const [command, args] of missingIdCommands) {
   })
 }
 
-test('a document without a root svg reports SVG_NOT_FOUND', () => {
-  const page = createPage({ rootSvg: false })
-  const js = loadBaseJS(page)
+const rootMissingCommands = [
+  ['updateBackgroundColor', ['circle_1', '#ffffff']],
+  ['updateStrokeColor', ['circle_1', '#ffffff']],
+  ['updateStrokeWidth', ['circle_1', 2]],
+  ['removeNode', ['circle_1']],
+  ['addRoundedImage', ['container', 'image_1', 'https://example.com/i.png', 10, 20, 1, 2]]
+]
 
-  assert.doesNotThrow(() => js.updateBackgroundColor('circle_1', '#ffffff'))
-  assert.deepEqual(decode(js.updateBackgroundColor('circle_1', '#ffffff')), {
-    ok: false,
-    error: 'SVG_NOT_FOUND'
+for (const [command, args] of rootMissingCommands) {
+  test(`${command} reports SVG_NOT_FOUND when the document has no root svg`, () => {
+    const page = createPage({ rootSvg: false })
+    const js = loadBaseJS(page)
+
+    let result
+    assert.doesNotThrow(() => {
+      result = js[command](...args)
+    })
+    assert.deepEqual(decode(result), {
+      ok: false,
+      error: 'SVG_NOT_FOUND'
+    })
   })
-})
+}
 
 test('addRoundedImage appends the image next to the target element', () => {
   const parent = createElement('g')
