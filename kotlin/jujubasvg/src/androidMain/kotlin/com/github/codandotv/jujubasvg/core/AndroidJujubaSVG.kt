@@ -35,7 +35,13 @@ internal fun InputStream.fileTextContent(): String {
  * Android overload of [JujubaSVG] that reads the SVG markup from [svgRawRes].
  *
  * @param svgRawRes Raw resource containing the SVG markup.
- * @param onCommandResult Same contract as the `svgText` overload.
+ * @param commander The command dispatcher the composable listens to.
+ * @param onElementClick Invoked when an SVG element is clicked. The latest
+ * lambda is always the one invoked.
+ * @param modifier Modifier applied to the WebView.
+ * @param backgroundColor The background color applied to the document root.
+ * @param onCommandResult Invoked with the outcome of every command, with the
+ * same contract as the `svgText` overload.
  */
 @Suppress("LongParameterList")
 @Composable
