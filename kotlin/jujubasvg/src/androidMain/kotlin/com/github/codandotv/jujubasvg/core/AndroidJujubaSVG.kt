@@ -43,7 +43,6 @@ internal fun InputStream.fileTextContent(): String {
  * @param onCommandResult Invoked with the outcome of every command, with the
  * same contract as the `svgText` overload.
  */
-@Suppress("LongParameterList")
 @Composable
 fun JujubaSVG(
     @RawRes svgRawRes: Int,

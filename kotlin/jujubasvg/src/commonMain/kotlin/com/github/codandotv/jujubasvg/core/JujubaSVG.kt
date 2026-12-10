@@ -42,7 +42,6 @@ import kotlinx.coroutines.withContext
  * background color command that the composable applies on load is reported
  * too, with a `null` id.
  */
-@Suppress("LongMethod", "LongParameterList")
 @Composable
 fun JujubaSVG(
     svgText: String,
