@@ -54,6 +54,13 @@ The library provides a widget called `JujubaSVGWidget`, there you can the `comma
 
 - `onElementClick`: callback to intercept click events in your SVG.
 
+- `onPageReady`: optional callback fired once the SVG can receive commands, so a
+loading indicator can be replaced by the rendered SVG;
+
+- `onPageError`: optional callback fired when the document could not be loaded
+even after the automatic retry, so the app can show an error and retry instead
+of waiting for a page that will never be ready.
+
 ### Sample project
 
 More details you can check in our [sample project](https://github.com/CodandoTV/jujubaSVG/tree/main/flutter/sample).

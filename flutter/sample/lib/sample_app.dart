@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:jujuba_svg/core/commander/command.dart';
 import 'package:jujuba_svg/core/commander/jujuba_commander.dart';
 import 'package:jujuba_svg/core/jujuba_widget.dart';
+import 'package:jujuba_svg/core/page_load_failure.dart';
 import 'package:jujuba_svg/model/node_info.dart';
 import 'package:sampleapp/components/random_colors_generator.dart';
 import 'package:sampleapp/components/bottom_sheet_elements_generator.dart';
@@ -22,6 +23,11 @@ class _SampleAppState extends State<SampleApp> {
   String? _svgText;
   Object? _loadError;
   bool _isPageReady = false;
+  PageLoadFailure? _pageFailure;
+
+  /// Bumped by a retry, so the widget is remounted with a fresh WebView.
+  int _renderAttempt = 0;
+
   List<BottomSheetUiModel> bottomSheetUiModels = [];
 
   @override
@@ -67,13 +73,10 @@ class _SampleAppState extends State<SampleApp> {
   Widget _buildSvgContent() {
     final loadError = _loadError;
     if (loadError != null) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          'Could not load the sample SVG:\n$loadError',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+      return _ErrorSurface(
+        title: 'Could not load the sample SVG',
+        message: '$loadError',
+        onRetry: _retryLoadSvg,
       );
     }
 
@@ -82,20 +85,27 @@ class _SampleAppState extends State<SampleApp> {
       return const _LoadingIndicator(label: 'Loading SVG…');
     }
 
+    final pageFailure = _pageFailure;
     return Stack(
       children: [
         JujubaSVGWidget(
+          key: ValueKey(_renderAttempt),
           commander: widget.commander,
           svgText: svgText,
           onElementClick: (nodeInfo) => {_updateSelectedNode(nodeInfo)},
-          onPageReady: () {
-            if (!mounted) return;
-            setState(() {
-              _isPageReady = true;
-            });
-          },
+          onPageReady: _onPageReady,
+          onPageError: _onPageError,
         ),
-        if (!_isPageReady)
+        if (pageFailure != null)
+          Positioned.fill(
+            child: _ErrorSurface(
+              title: 'Could not render the SVG',
+              message: _describeFailure(pageFailure),
+              detail: pageFailure.error?.toString(),
+              onRetry: _retryRender,
+            ),
+          )
+        else if (!_isPageReady)
           const Positioned.fill(
             // The WebView paints its own blank surface until the SVG is ready,
             // so this covers it instead of letting the screen look stuck.
@@ -106,6 +116,49 @@ class _SampleAppState extends State<SampleApp> {
       ],
     );
   }
+
+  void _onPageReady() {
+    if (!mounted) return;
+    setState(() {
+      _isPageReady = true;
+      _pageFailure = null;
+    });
+  }
+
+  void _onPageError(PageLoadFailure failure) {
+    if (!mounted) return;
+    setState(() {
+      _isPageReady = false;
+      _pageFailure = failure;
+    });
+  }
+
+  /// Remounts the widget, which recreates its WebView controller and reloads
+  /// the document, so a stuck WebView gets a clean start.
+  void _retryRender() {
+    setState(() {
+      _isPageReady = false;
+      _pageFailure = null;
+      _renderAttempt++;
+    });
+  }
+
+  Future<void> _retryLoadSvg() async {
+    setState(() {
+      _loadError = null;
+      _pageFailure = null;
+      _isPageReady = false;
+      _svgText = null;
+    });
+    await _loadSvgSample();
+  }
+
+  String _describeFailure(PageLoadFailure failure) => switch (failure.reason) {
+        PageLoadFailureReason.loadFailed =>
+          'The SVG document could not be loaded into the WebView.',
+        PageLoadFailureReason.timedOut =>
+          'The SVG document did not finish rendering in time.',
+      };
 
   _updateSelectedNode(NodeInfo nodeInfo) {
     setState(() {
@@ -179,6 +232,62 @@ class _LoadingIndicator extends StatelessWidget {
             const SizedBox(height: 16),
             Text(label),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An action-oriented error state, so a failure never leaves the screen on a
+/// spinner that will not go away.
+class _ErrorSurface extends StatelessWidget {
+  const _ErrorSurface({
+    required this.title,
+    required this.message,
+    required this.onRetry,
+    this.detail,
+  });
+
+  final String title;
+  final String message;
+  final String? detail;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(message, textAlign: TextAlign.center),
+              if (detail != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  detail!,
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: onRetry,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       ),
     );

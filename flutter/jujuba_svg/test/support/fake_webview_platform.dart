@@ -10,11 +10,16 @@ class FakeWebViewPlatform extends WebViewPlatform {
   /// The controller created by [createPlatformWebViewController].
   FakePlatformWebViewController? controller;
 
+  /// When greater than zero, the next [FakePlatformWebViewController]
+  /// [loadHtmlString] calls throw, so a test can exercise the widget's page
+  /// load failure handling.
+  int failNextHtmlLoads = 0;
+
   @override
   PlatformWebViewController createPlatformWebViewController(
     PlatformWebViewControllerCreationParams params,
   ) {
-    return controller = FakePlatformWebViewController();
+    return controller = FakePlatformWebViewController(this);
   }
 
   @override
@@ -35,9 +40,11 @@ class FakeWebViewPlatform extends WebViewPlatform {
 /// A [PlatformWebViewController] that records the loaded HTML and every
 /// JavaScript command it receives.
 class FakePlatformWebViewController extends PlatformWebViewController {
-  /// Creates a fake platform controller.
-  FakePlatformWebViewController()
+  /// Creates a fake platform controller owned by [platform].
+  FakePlatformWebViewController(this._platform)
       : super.implementation(const PlatformWebViewControllerCreationParams());
+
+  final FakeWebViewPlatform _platform;
 
   /// The HTML documents passed to [loadHtmlString], in order.
   final List<String> loadedHtml = <String>[];
@@ -91,6 +98,11 @@ class FakePlatformWebViewController extends PlatformWebViewController {
 
   @override
   Future<void> loadHtmlString(String html, {String? baseUrl}) async {
+    if (_platform.failNextHtmlLoads > 0) {
+      _platform.failNextHtmlLoads--;
+      throw StateError('could not load the document');
+    }
+
     loadedHtml.add(html);
   }
 
