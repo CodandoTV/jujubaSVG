@@ -4,7 +4,10 @@ All notable changes to the JujubaSVG Kotlin/Android library.
 
 ---
 
-## Unreleased
+## 2.1.0
+
+### Changed
+- Report command results and fix SVG reactivity, argument escaping and AddRoundedImage attributes.
 
 ### Added
 - `JujubaSVG` accepts an optional `onCommandResult` callback that reports a `CommandResult.Success` or `CommandResult.Failure` for every command, including `NodeNotFound`/`SvgNotFound`, so a command for a missing id is observable from the app instead of failing inside the WebView.
