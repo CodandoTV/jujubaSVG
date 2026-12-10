@@ -13,7 +13,7 @@ All notable changes to the JujubaSVG Kotlin/Android library.
 - Commands sent for an id that does not exist no longer throw a `TypeError` inside the WebView: the JavaScript layer returns a structured result, and the root `<svg>` is captured once when the document loads instead of being looked up on every command, including for documents with nested `<svg>` elements.
 - Emit every `JujubaCommander` argument as a JavaScript literal: ids and URLs containing quotes, backslashes or newlines no longer produce invalid JavaScript or allow code injection, `AddRoundedImage` numbers are sent unquoted, and `CustomCommand` is documented as running verbatim.
 - `JujubaSVG` now reacts to its inputs changing: a different `svgText` or `svgRawRes` rebuilds the WebView document, a different `JujubaCommander` moves the command subscription, and `onElementClick` always runs the latest lambda, so a callback that captures state no longer reports values from the first composition.
-- `AddRoundedImage` now writes standard SVG attributes without a namespace, always places the image with `x`/`y` (including `circle` targets), creates its rounded clip path once under a reserved `__jujuba_rounded_clip` id, and no longer re-serializes the whole SVG, so listeners and references added by a `CustomCommand` survive.
+- `AddRoundedImage` now writes standard SVG attributes without a namespace, always places the image with `x`/`y` (including `circle` targets), creates its rounded clip path once under a reserved `__jujuba_rounded_clip` id (the previous undocumented `roundedShape` id is no longer created), and no longer re-serializes the whole SVG, so listeners and references added by a `CustomCommand` survive.
 
 ---
 

@@ -9,7 +9,7 @@
 - Emit every `JujubaCommander` argument as a JavaScript literal: ids and URLs containing quotes, backslashes or newlines no longer produce invalid JavaScript or allow code injection, `AddRoundedImage` numbers are sent unquoted, and `CustomCommand` is documented as running verbatim
 - `JujubaSVGWidget` now reacts to rebuilds: a different `svgText` reloads the document, a different `commander` moves the command subscription instead of leaving it on the previous one, and `onPageReady` fires once per loaded document, so a loading indicator can follow an SVG switch; commands queued for the replaced SVG are dropped
 - A document that never reports readiness, or that the WebView rejects, is loaded again once; when the retry also fails, the new optional `JujubaSVGWidget.onPageError` reports a `PageLoadFailure` (`loadFailed` or `timedOut`), so an app can show an error and retry instead of being stuck on a loading indicator after a cold start
-- `AddRoundedImage` now writes standard SVG attributes without a namespace, always places the image with `x`/`y` (including `circle` targets), creates its rounded clip path once under a reserved `__jujuba_rounded_clip` id, and no longer re-serializes the whole SVG through `innerHTML`, so listeners and references added by a `CustomCommand` survive
+- `AddRoundedImage` now writes standard SVG attributes without a namespace, always places the image with `x`/`y` (including `circle` targets), creates its rounded clip path once under a reserved `__jujuba_rounded_clip` id (the previous undocumented `roundedShape` id is no longer created), and no longer re-serializes the whole SVG through `innerHTML`, so listeners and references added by a `CustomCommand` survive
 
 ## 2.0.1
 
