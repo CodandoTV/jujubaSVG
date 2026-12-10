@@ -26,3 +26,6 @@ jobs:
           else
             echo "✅ Files are identical."
           fi
+
+      - name: Run base_js.js tests
+        run: node --test flutter/jujuba_svg/test/js/base_js.test.js

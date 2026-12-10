@@ -122,6 +122,7 @@ Before starting any task, list `.opencode/skills/`, identify which covers the ta
 | Flutter (deps) | `flutter pub get` — run in **both** `jujuba_svg/` and `sample/` | `flutter/` |
 | Flutter (test) | `flutter test` | `flutter/jujuba_svg/` |
 | Flutter (analyze) | `dart analyze` | `flutter/` |
+| JS bridge (tests) | `node --test flutter/jujuba_svg/test/js/base_js.test.js` | root |
 | Kotlin lint (detekt) | `detekt --input . -c config/detekt/detekt.yml -ex "**/build/**"` (see `scripts/detektcheck.sh`) | `kotlin/` |
 | Documentation | `zensical build` (CI pins `zensical==0.0.46`) | root |
 
@@ -161,7 +162,7 @@ Before starting any task, list `.opencode/skills/`, identify which covers the ta
 | `android-build.yml` | PR to `main` touching `kotlin/` | `./gradlew jujubasvg:testAndroidHostTest` |
 | `flutter-build.yml` | PR to `main` touching `flutter/` | `flutter pub get` + `flutter test` + `dart analyze` |
 | `documentation.yml` | PR to `main` touching `docs/` or `mkdocs.yml` | Builds & deploys docs with Zensical to GitHub Pages |
-| `js-validator.yml` | all PRs | Diffs the two `base_js.js` copies |
+| `js-validator.yml` | all PRs | Diffs the two `base_js.js` copies and runs the JS bridge tests |
 | `megalinter.yml` | all PRs | MegaLinter (detekt, prettier, markdown table formatter, htmlhint) |
 | `publish.yml` | Tag `jujubasvg-kotlin-*` | `./gradlew jujubasvg:publish` → Maven Central |
 | `publish-flutter.yml` | Tag `jujubasvg-flutter-*` | Publishes to pub.dev |

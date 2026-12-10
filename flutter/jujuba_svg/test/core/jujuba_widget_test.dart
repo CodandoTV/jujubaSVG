@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jujuba_svg/core/commander/command.dart';
+import 'package:jujuba_svg/core/commander/command_result.dart';
 import 'package:jujuba_svg/core/commander/jujuba_commander.dart';
 import 'package:jujuba_svg/core/constants.dart';
 import 'package:jujuba_svg/core/jujuba_widget.dart';
@@ -38,6 +39,7 @@ void main() {
     String svg = svgText,
     void Function(NodeInfo)? onElementClick,
     VoidCallback? onPageReady,
+    void Function(CommandResult)? onCommandResult,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -46,6 +48,7 @@ void main() {
           commander: commander,
           onElementClick: onElementClick ?? (_) {},
           onPageReady: onPageReady,
+          onCommandResult: onCommandResult,
         ),
       ),
     );
@@ -561,5 +564,120 @@ void main() {
     await tester.pump();
 
     expect(controller.executedJavaScript, ['removeNode("after");']);
+  });
+
+  testWidgets('reports a successful command result to onCommandResult', (
+    tester,
+  ) async {
+    final results = <CommandResult>[];
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander, onCommandResult: results.add);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    final controller = platform.controller!;
+    controller.javascriptResult = '{"jujuba":1,"ok":true,"id":"circle_1"}';
+    commander
+        .execute(UpdateBackgroundColor(id: 'circle_1', colorHex: '#00FF00'));
+    await tester.pump();
+
+    controller.simulatePageReady();
+    await tester.pump();
+
+    final succeeded = results.single;
+    expect(succeeded, isA<CommandSucceeded>());
+    expect((succeeded as CommandSucceeded).id, 'circle_1');
+  });
+
+  testWidgets('reports a missing id as a structured failure', (tester) async {
+    final results = <CommandResult>[];
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander, onCommandResult: results.add);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    final controller = platform.controller!;
+    controller.javascriptResult =
+        '{"jujuba":1,"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}';
+    commander.execute(UpdateStrokeColor(id: 'missing', colorHex: '#FFFFFF'));
+    await tester.pump();
+
+    controller.simulatePageReady();
+    await tester.pump();
+
+    final failed = results.single as CommandFailed;
+    expect(failed.reason, CommandFailureReason.nodeNotFound);
+    expect(failed.code, 'NODE_NOT_FOUND');
+    expect(failed.id, 'missing');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unwraps the JSON encoding Android adds to a string result', (
+    tester,
+  ) async {
+    final results = <CommandResult>[];
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander, onCommandResult: results.add);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    final controller = platform.controller!;
+    controller.javascriptResult = jsonEncode(
+      '{"jujuba":1,"ok":true,"id":"circle_1"}',
+    );
+    commander.execute(RemoveNode(id: 'circle_1'));
+    await tester.pump();
+
+    controller.simulatePageReady();
+    await tester.pump();
+
+    expect((results.single as CommandSucceeded).id, 'circle_1');
+  });
+
+  testWidgets('keeps draining when onCommandResult throws', (tester) async {
+    final commander = JujubaCommander();
+    await pumpSvgWidget(
+      tester,
+      commander,
+      onCommandResult: (_) => throw StateError('callback failed'),
+    );
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    final controller = platform.controller!;
+    controller.javascriptResult = '{"jujuba":1,"ok":true,"id":"ignored"}';
+    commander.execute(RemoveNode(id: 'first'));
+    commander.execute(RemoveNode(id: 'second'));
+    await tester.pump();
+
+    controller.simulatePageReady();
+    await tester.pump();
+
+    expect(controller.executedJavaScript, [
+      'removeNode("first");',
+      'removeNode("second");',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('does not report a CustomCommand return value as a result', (
+    tester,
+  ) async {
+    final results = <CommandResult>[];
+    final commander = JujubaCommander();
+    await pumpSvgWidget(tester, commander, onCommandResult: results.add);
+    await pumpUntilHtmlLoaded(tester, 1);
+
+    final controller = platform.controller!;
+    controller.javascriptResult = '{"ok":true,"id":"phantom"}';
+    commander.execute(
+      CustomCommand(jsCode: 'JSON.stringify({ok: true, id: "phantom"});'),
+    );
+    await tester.pump();
+
+    controller.simulatePageReady();
+    await tester.pump();
+
+    expect(controller.executedJavaScript, [
+      'JSON.stringify({ok: true, id: "phantom"});',
+    ]);
+    expect(results, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 }

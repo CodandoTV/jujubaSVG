@@ -70,6 +70,45 @@ Don't forget:
 
 - `svgText` should contain all content of your SVG file.
 
+### Loading and errors
+
+The WebView needs a moment before the SVG is rendered. Use `onPageReady` to
+replace a loading indicator once the SVG can receive commands, and `onPageError`
+to react when it cannot be loaded:
+
+```dart
+JujubaSVGWidget(
+  key: ValueKey(_renderAttempt),
+  commander: commander,
+  svgText: svgText,
+  onElementClick: (nodeInfo) {},
+  onPageReady: () => setState(() => _isLoading = false),
+  onPageError: (failure) => setState(() {
+    _isLoading = false;
+    _renderFailure = failure;
+  }),
+);
+```
+
+jujubaSVG loads the document again when it never reports readiness, so a cold
+start that fails once usually recovers without the app noticing. When the retry
+also fails, `onPageError` receives a `PageLoadFailure` whose `reason` is
+`loadFailed` (the bridge script or the WebView rejected the document) or
+`timedOut` (the document never reported readiness), plus the underlying `error`.
+
+To retry, remount the widget with a new `Key`: that recreates the WebView
+controller as well as the document, which is what recovers a stuck WebView.
+
+```dart
+void _retryRender() {
+  setState(() {
+    _renderFailure = null;
+    _isLoading = true;
+    _renderAttempt++; // passed to JujubaSVGWidget(key: ValueKey(_renderAttempt))
+  });
+}
+```
+
 ## 4. Dispose the Commander
 
 The commander owns the stream it exposes, so dispose it from `State.dispose`:

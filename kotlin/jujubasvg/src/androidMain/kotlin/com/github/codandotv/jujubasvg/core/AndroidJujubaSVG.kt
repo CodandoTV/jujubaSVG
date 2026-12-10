@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import com.github.codandotv.jujubasvg.core.commander.CommandResult
 import com.github.codandotv.jujubasvg.core.commander.JujubaCommander
 import com.github.codandotv.jujubasvg.model.NodeInfo
 import kotlinx.coroutines.Dispatchers
@@ -30,13 +31,26 @@ internal fun InputStream.fileTextContent(): String {
     return content.toString()
 }
 
+/**
+ * Android overload of [JujubaSVG] that reads the SVG markup from [svgRawRes].
+ *
+ * @param svgRawRes Raw resource containing the SVG markup.
+ * @param commander The command dispatcher the composable listens to.
+ * @param onElementClick Invoked when an SVG element is clicked. The latest
+ * lambda is always the one invoked.
+ * @param modifier Modifier applied to the WebView.
+ * @param backgroundColor The background color applied to the document root.
+ * @param onCommandResult Invoked with the outcome of every command, with the
+ * same contract as the `svgText` overload.
+ */
 @Composable
 fun JujubaSVG(
     @RawRes svgRawRes: Int,
     commander: JujubaCommander,
     onElementClick: (NodeInfo) -> Unit,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = Color.White
+    backgroundColor: Color = Color.White,
+    onCommandResult: ((CommandResult) -> Unit)? = null
 ) {
     var svgText: String? by remember {
         mutableStateOf(null)
@@ -50,6 +64,7 @@ fun JujubaSVG(
             onElementClick = onElementClick,
             modifier = modifier,
             backgroundColor = backgroundColor,
+            onCommandResult = onCommandResult,
         )
     }
 

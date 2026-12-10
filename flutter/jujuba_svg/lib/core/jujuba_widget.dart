@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:jujuba_svg/core/commander/command_result.dart';
 import 'package:jujuba_svg/core/commander/jujuba_commander.dart';
 import 'package:jujuba_svg/core/constants.dart';
+import 'package:jujuba_svg/core/page_load_failure.dart';
 import 'package:jujuba_svg/model/node_info.dart';
 import 'package:jujuba_svg/util/asset_helper.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -50,6 +52,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 ///   the order they were issued, once the page reports it is ready.
 /// - Reports readiness through [onPageReady], so a loading indicator can be
 ///   shown until the SVG is actually rendered.
+/// - Loads the document again when it never reports readiness, and reports
+///   [onPageError] once the attempts are exhausted, so a failed WebView load
+///   never leaves the app waiting forever.
 /// - When an SVG element is clicked, the WebView sends a message back,
 ///   which is parsed into a [NodeInfo] and passed to [onElementClick].
 /// - **Reacts to rebuilds**: a new [svgText] reloads the document with the new
@@ -71,6 +76,12 @@ import 'package:webview_flutter/webview_flutter.dart';
 ///   passed to a rebuild is the one that gets invoked.
 /// - [onPageReady]: Optional callback invoked once the page can receive
 ///   commands, so a loading indicator can be replaced by the rendered SVG.
+/// - [onCommandResult]: Optional callback invoked with the outcome of every
+///   command jujubaSVG executes, so a missing id is observable instead of
+///   failing inside the WebView.
+/// - [onPageError]: Optional callback invoked when the document could not be
+///   loaded even after the automatic retry, so the app can show an error and
+///   offer a retry instead of waiting for a page that will never be ready.
 ///
 /// ---
 ///
@@ -99,6 +110,34 @@ class JujubaSVGWidget extends StatefulWidget {
   /// disposed.
   final VoidCallback? onPageReady;
 
+  /// Called after jujubaSVG executes a command, with the outcome reported by
+  /// the JavaScript layer.
+  ///
+  /// The callback receives a [CommandSucceeded] when the command was applied
+  /// and a [CommandFailed] when it was rejected — for example
+  /// [CommandFailureReason.nodeNotFound] for an id that is not in the SVG.
+  /// Results are reported in the order the commands were executed.
+  ///
+  /// The return value of a `CustomCommand` is not a jujubaSVG result, so it is
+  /// not reported here. A callback that throws is logged and does not stop the
+  /// queued commands behind it.
+  final void Function(CommandResult)? onCommandResult;
+
+  /// Called when the SVG document could not be loaded into the WebView.
+  ///
+  /// jujubaSVG hands the document to the WebView more than once before giving
+  /// up: a document that never reports readiness is loaded again, so a
+  /// transient cold-start failure usually recovers on its own. Only when the
+  /// last attempt fails does this callback run, at most once per document, so
+  /// the app can show an error and retry instead of waiting forever.
+  ///
+  /// Remounting the widget with a new [Key] after a failure is the full retry:
+  /// it recreates the WebView controller as well as the document.
+  ///
+  /// It is never invoked after the widget is disposed, and a callback that
+  /// throws is logged without affecting the widget.
+  final void Function(PageLoadFailure)? onPageError;
+
   /// Creates a [JujubaSVGWidget].
   const JujubaSVGWidget({
     super.key,
@@ -106,6 +145,8 @@ class JujubaSVGWidget extends StatefulWidget {
     required this.commander,
     required this.onElementClick,
     this.onPageReady,
+    this.onCommandResult,
+    this.onPageError,
   });
 
   @override
@@ -145,8 +186,24 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// the next queued command runs.
   static const _commandTimeout = Duration(seconds: 10);
 
+  /// How long the document has to report readiness before it is loaded again.
+  static const _pageReadyTimeout = Duration(seconds: 10);
+
+  /// How many times a document is handed to the WebView before the load
+  /// failure is reported through [JujubaSVGWidget.onPageError].
+  static const _maxPageLoadAttempts = 2;
+
   /// Fires when the page takes too long to report readiness.
   Timer? _readinessTimer;
+
+  /// Fires when the issued document does not report readiness in time.
+  Timer? _pageWatchdog;
+
+  /// How many times the current document was handed to the WebView.
+  int _loadAttempt = 1;
+
+  /// Whether the current document already reported its load failure.
+  bool _didReportPageError = false;
 
   /// Incremented by every [_loadHtml] call. A load that finishes after a newer
   /// one started compares its own generation with this field and drops its
@@ -216,6 +273,9 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
     _isPageReady = false;
     _readinessTimer?.cancel();
     _readinessTimer = null;
+    _pageWatchdog?.cancel();
+    _pageWatchdog = null;
+    _didReportPageError = false;
 
     if (_pendingCommands.isNotEmpty) {
       debugPrint(
@@ -228,22 +288,116 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
     unawaited(_loadHtml());
   }
 
-  /// Builds the HTML document and loads it into the WebView.
+  /// Starts loading the current document as a new generation.
+  ///
+  /// Every call replaces the document the WebView was handed before and resets
+  /// the load attempts, so a reload of a different SVG gets its own retry.
   Future<void> _loadHtml() async {
     final generation = ++_loadGeneration;
-    final svgText = widget.svgText;
-    final baseJS = await AssetHelper.loadAssetContent(_baseJSAssetPath);
+    _loadAttempt = 1;
+    _didReportPageError = false;
+    await _issueDocument(generation);
+  }
+
+  /// Reads the bridge script and hands the document to the WebView.
+  ///
+  /// The document is retried once ([_maxPageLoadAttempts]) when the bridge
+  /// script cannot be read, when the WebView rejects it, or when it never
+  /// reports readiness ([_pageWatchdog]). When the last attempt also fails,
+  /// [JujubaSVGWidget.onPageError] reports the [PageLoadFailure] instead of
+  /// leaving the app waiting for a page that will never be ready.
+  Future<void> _issueDocument(int generation) async {
     if (_isDisposed || generation != _loadGeneration) return;
 
-    final completeHtml = baseHtml
-        .replaceFirst(htmlBaseJSMarker, baseJS)
-        .replaceFirst(htmlSVGMarker, svgText);
+    final svgText = widget.svgText;
 
-    // Record the generation before the document is handed over: readiness
-    // signals start arriving from this point on, and from here they belong to
-    // this document rather than the one it replaces.
-    _issuedGeneration = generation;
-    await _controller.loadHtmlString(completeHtml);
+    // Armed before the document is handed over, so a load that never calls back
+    // is still noticed. Readiness cancels it.
+    _pageWatchdog?.cancel();
+    _pageWatchdog = Timer(_pageReadyTimeout, () => _onPageWatchdog(generation));
+
+    try {
+      final baseJS = await AssetHelper.loadAssetContent(_baseJSAssetPath);
+      if (_isDisposed || generation != _loadGeneration) return;
+
+      final completeHtml = baseHtml
+          .replaceFirst(htmlBaseJSMarker, baseJS)
+          .replaceFirst(htmlSVGMarker, svgText);
+
+      // Record the generation before the document is handed over: readiness
+      // signals start arriving from this point on, and from here they belong to
+      // this document rather than the one it replaces.
+      _issuedGeneration = generation;
+      await _controller.loadHtmlString(completeHtml);
+    } catch (error) {
+      if (_isDisposed || generation != _loadGeneration) return;
+      unawaited(_retryOrReportError(error, generation));
+    }
+  }
+
+  /// Loads the same document again after a failed attempt, or reports the
+  /// failure once the attempts are exhausted.
+  ///
+  /// The retry keeps the generation and the queued commands: the document is
+  /// the same one, so a command issued for the previous attempt still targets
+  /// nodes the retried document contains.
+  Future<void> _retryOrReportError(Object error, int generation) async {
+    if (_isDisposed || generation != _loadGeneration) return;
+
+    if (_loadAttempt < _maxPageLoadAttempts) {
+      _loadAttempt++;
+      debugPrint(
+        'JujubaSVG: loading the SVG document again (attempt $_loadAttempt of '
+        '$_maxPageLoadAttempts): $error',
+      );
+      await _issueDocument(generation);
+      return;
+    }
+
+    _reportPageError(error);
+  }
+
+  /// Reports the load failure to [JujubaSVGWidget.onPageError], at most once
+  /// per document.
+  void _reportPageError(Object error) {
+    if (_isDisposed || _didReportPageError) return;
+
+    _didReportPageError = true;
+    _pageWatchdog?.cancel();
+    _pageWatchdog = null;
+    final failure = PageLoadFailure(
+      reason: error is TimeoutException
+          ? PageLoadFailureReason.timedOut
+          : PageLoadFailureReason.loadFailed,
+      error: error,
+    );
+
+    debugPrint(
+      'JujubaSVG: could not load the SVG document after $_loadAttempt '
+      'attempt(s): ${failure.reason.name} (${failure.error})',
+    );
+
+    try {
+      widget.onPageError?.call(failure);
+    } catch (callbackError) {
+      debugPrint('JujubaSVG: onPageError threw: $callbackError');
+    }
+  }
+
+  /// Loads the document again when it never reported readiness.
+  void _onPageWatchdog(int generation) {
+    if (_isDisposed || _isPageReady || generation != _loadGeneration) return;
+
+    final timeout = TimeoutException(
+      'The SVG document did not report readiness within '
+      '${_pageReadyTimeout.inSeconds}s.',
+    );
+    debugPrint(
+      'JujubaSVG: no readiness after ${_pageReadyTimeout.inSeconds}s '
+      '(attempt $_loadAttempt of $_maxPageLoadAttempts).',
+    );
+
+    unawaited(_retryOrReportError(timeout, generation));
   }
 
   /// Queues a command emitted by the [JujubaCommander].
@@ -305,9 +459,13 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
   /// belongs to the document being replaced and is ignored: accepting it would
   /// mark the new page ready and run the commands queued for the new SVG
   /// against the old document. [force] is only used by the fallback timeout,
-  /// where the alternative is never running the queue.
+  /// where the alternative is never running the queue; it is ignored once the
+  /// document was reported as failed, because running commands against it
+  /// cannot succeed and a real readiness signal would contradict the error.
   void _markPageReady({bool force = false}) {
     if (_isDisposed) return;
+
+    if (force && _didReportPageError) return;
 
     // A signal from a document that has been replaced belongs to the old page,
     // which is still the issued one while the new document is assembled. On
@@ -322,6 +480,8 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
     _isPageReady = true;
     _readinessTimer?.cancel();
     _readinessTimer = null;
+    _pageWatchdog?.cancel();
+    _pageWatchdog = null;
 
     try {
       widget.onPageReady?.call();
@@ -345,15 +505,49 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
 
   /// Runs the provided JavaScript command inside the WebView.
   ///
-  /// A failing command is logged and does not block the commands behind it.
+  /// The command's structured result is logged and forwarded through
+  /// [JujubaSVGWidget.onCommandResult]. A command that throws or times out is
+  /// logged and does not block the commands behind it.
   Future<void> _runJavascript(String jsCommand) async {
     try {
       final result = await _controller
           .runJavaScriptReturningResult(jsCommand)
           .timeout(_commandTimeout);
-      debugPrint(result.toString());
+      _reportCommandResult(CommandResult.fromJavaScriptResult(result), result);
     } catch (error) {
       debugPrint('JujubaSVG: could not run "$jsCommand": $error');
+    }
+  }
+
+  /// Logs a command result and forwards it to
+  /// [JujubaSVGWidget.onCommandResult].
+  ///
+  /// [rawResult] only feeds the log line of a value that is not a jujubaSVG
+  /// result, so a `CustomCommand` return value stays visible while it is not
+  /// mistaken for a jujubaSVG outcome.
+  void _reportCommandResult(CommandResult? commandResult, Object? rawResult) {
+    if (commandResult == null) {
+      debugPrint(rawResult.toString());
+      return;
+    }
+
+    switch (commandResult) {
+      case CommandFailed():
+        final errorCode = commandResult.code ?? 'UNKNOWN';
+        final id = commandResult.id;
+        debugPrint(
+          'JujubaSVG: command failed: $errorCode${id == null ? '' : ' (id: $id)'}',
+        );
+      case CommandSucceeded():
+        debugPrint('JujubaSVG: command succeeded: ${commandResult.id}');
+    }
+
+    if (_isDisposed) return;
+
+    try {
+      widget.onCommandResult?.call(commandResult);
+    } catch (error) {
+      debugPrint('JujubaSVG: onCommandResult threw: $error');
     }
   }
 
@@ -389,6 +583,8 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
     _isDisposed = true;
     _readinessTimer?.cancel();
     _readinessTimer = null;
+    _pageWatchdog?.cancel();
+    _pageWatchdog = null;
 
     _streamSubscription?.cancel();
 
