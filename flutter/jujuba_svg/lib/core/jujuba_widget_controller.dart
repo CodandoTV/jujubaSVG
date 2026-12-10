@@ -2,11 +2,10 @@ part of 'jujuba_widget.dart';
 
 /// Owns the WebView session behind [JujubaSVGWidget].
 ///
-/// The widget creates it, forwards configuration changes to it and disposes it.
-/// Keeping the session logic here leaves the widget to build the WebView, and
-/// [ChangeNotifier] reports when the page becomes ready or the document fails
-/// to load.
-class _JujubaSVGController extends ChangeNotifier {
+/// The widget creates it, forwards configuration changes to it and disposes it,
+/// leaving the widget to build the WebView. Readiness and load failures reach
+/// the app through the widget's callbacks, not through a notification channel.
+class _JujubaSVGController {
   /// Creates the controller for [svgText] and starts loading the document.
   ///
   /// [onElementClick] and the other callbacks are the widget's current
@@ -252,8 +251,6 @@ class _JujubaSVGController extends ChangeNotifier {
       error: error,
     );
 
-    notifyListeners();
-
     debugPrint(
       'JujubaSVG: could not load the SVG document after $_loadAttempt '
       'attempt(s): ${failure.reason.name} (${failure.error})',
@@ -362,8 +359,6 @@ class _JujubaSVGController extends ChangeNotifier {
     _pageWatchdog?.cancel();
     _pageWatchdog = null;
 
-    notifyListeners();
-
     try {
       _onPageReady?.call();
     } catch (error) {
@@ -452,7 +447,7 @@ class _JujubaSVGController extends ChangeNotifier {
     }
   }
 
-  @override
+  /// Releases the timers, the command subscription and the queued commands.
   void dispose() {
     if (_isDisposed) return;
 
@@ -471,7 +466,5 @@ class _JujubaSVGController extends ChangeNotifier {
       );
       _pendingCommands.clear();
     }
-
-    super.dispose();
   }
 }

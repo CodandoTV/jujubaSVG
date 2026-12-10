@@ -199,11 +199,7 @@ class _JujubaWebViewState extends State<JujubaSVGWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) =>
-          WebViewWidget(controller: _controller.webViewController),
-    );
+    return WebViewWidget(controller: _controller.webViewController);
   }
 
   @override
