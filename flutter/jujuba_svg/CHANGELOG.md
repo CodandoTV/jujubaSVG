@@ -1,5 +1,6 @@
-## Unreleased
+## 2.1.0
 
+- Report command results and fix SVG reactivity, argument escaping and AddRoundedImage attributes
 - Commands sent for an id that does not exist now return a structured result instead of throwing a `TypeError` inside the WebView; the new optional `JujubaSVGWidget.onCommandResult` reports `CommandSucceeded` and `CommandFailed` (with `nodeNotFound`/`svgNotFound`) to the app
 - The root `<svg>` is captured once when the document loads instead of being looked up on every command, and it keeps resolving nodes inside nested `<svg>` elements
 - Queue commands issued while the SVG page is still loading, so commands executed right after the widget is mounted are no longer dropped and no longer fail with `updateBackgroundColor is not defined`

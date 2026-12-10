@@ -3,7 +3,7 @@ description: "JujubaSVG is a Flutter library provided by CodandoTV to make SVG m
 homepage: "https://github.com/CodandoTV/jujubaSVG?tab=readme-ov-file"
 example: example/
 
-version: 2.0.1
+version: 2.1.0
 
 environment:
   sdk: ^3.9.0
