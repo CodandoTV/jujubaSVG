@@ -90,7 +90,7 @@ function updateRootBackgroundColor (color) {
 // so one definition rounds every image the library adds. The id is reserved so
 // it cannot collide with an id from the user's SVG.
 function _ensureRoundedClipPath (rootSvg) {
-  if (document.getElementById(_JUJUBA_ROUNDED_CLIP_ID) !== null) return
+  if (rootSvg.getElementById(_JUJUBA_ROUNDED_CLIP_ID) !== null) return
 
   const circle = document.createElementNS(_JUJUBA_SVG_NAMESPACE, 'circle')
   circle.setAttribute('cx', '.5')

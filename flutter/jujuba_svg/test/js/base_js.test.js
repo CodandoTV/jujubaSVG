@@ -52,7 +52,19 @@ function createElement (tagName) {
 function createPage ({ rootSvg = true, nodes = {} } = {}) {
   const body = createElement('body')
   const root = createElement('svg')
-  root.getElementById = (elementId) => nodes[elementId] || null
+  // Mirror SVGSVGElement.getElementById: only descendants of the root <svg>
+  // resolve, so a same-id element elsewhere in the document cannot be found.
+  root.getElementById = (elementId) => {
+    if (nodes[elementId]) return nodes[elementId]
+
+    const stack = [...root.children]
+    while (stack.length > 0) {
+      const element = stack.pop()
+      if (element.attributes.id === elementId) return element
+      stack.push(...element.children)
+    }
+    return null
+  }
 
   const created = []
   const listeners = {}
@@ -370,6 +382,29 @@ test('addRoundedImage does not reuse a user element id', () => {
     .filter((element) => element.tagName === 'clipPath')
     .map((element) => element.attributes.id)
   assert.deepEqual(clipIds, ['__jujuba_rounded_clip'])
+})
+
+test('addRoundedImage ignores a reserved id outside the root svg', () => {
+  const parent = createElement('g')
+  const target = createElement('rect')
+  parent.appendChild(target)
+
+  const page = createPage({ nodes: { container: target } })
+  // A same-id element that lives in the document but outside the root <svg>.
+  const foreignShape = page.document.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'clipPath'
+  )
+  foreignShape.attributes.id = '__jujuba_rounded_clip'
+  page.body.appendChild(foreignShape)
+
+  const js = loadBaseJS(page)
+  js.addRoundedImage('container', 'image_1', 'https://example.com/i.png', 10, 20, 1, 2)
+
+  const defs = page.root.children.filter((child) => child.tagName === 'defs')
+  assert.equal(defs.length, 1, 'the clip path must be created inside the root svg')
+  assert.equal(defs[0].children[0].attributes.id, '__jujuba_rounded_clip')
+  assert.equal(foreignShape.parentNode, page.body)
 })
 
 test('the root svg is captured once at load, not looked up per command', () => {
