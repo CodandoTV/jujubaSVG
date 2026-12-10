@@ -9,14 +9,15 @@ import kotlin.test.assertNull
 class CommandResultReportingTest {
 
     @Test
-    fun reportCommandResult_successResult_forwardsItWithTheId() {
+    fun report_successResult_forwardsItWithTheId() {
         val forwarded = mutableListOf<CommandResult>()
 
-        val result = reportCommandResult(
-            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
+        val result = CommandResultReporting(
             isActive = true,
             onCommandResult = { forwarded += it },
+        ).report(
+            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
+            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
         )
 
         assertEquals(CommandResult.Success(id = "circle_1"), result)
@@ -24,14 +25,15 @@ class CommandResultReportingTest {
     }
 
     @Test
-    fun reportCommandResult_failureResult_forwardsTheFailure() {
+    fun report_failureResult_forwardsTheFailure() {
         val forwarded = mutableListOf<CommandResult>()
 
-        reportCommandResult(
-            jsCommand = "removeNode('missing')",
-            rawResult = """{"jujuba":1,"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}""",
+        CommandResultReporting(
             isActive = true,
             onCommandResult = { forwarded += it },
+        ).report(
+            jsCommand = "removeNode('missing')",
+            rawResult = """{"jujuba":1,"ok":false,"error":"NODE_NOT_FOUND","id":"missing"}""",
         )
 
         assertEquals(
@@ -47,14 +49,15 @@ class CommandResultReportingTest {
     }
 
     @Test
-    fun reportCommandResult_unknownFailureCode_forwardsTheUnknownReason() {
+    fun report_unknownFailureCode_forwardsTheUnknownReason() {
         val forwarded = mutableListOf<CommandResult>()
 
-        reportCommandResult(
-            jsCommand = "removeNode('circle_1')",
-            rawResult = """{"jujuba":1,"ok":false,"error":"SOMETHING_NEW"}""",
+        CommandResultReporting(
             isActive = true,
             onCommandResult = { forwarded += it },
+        ).report(
+            jsCommand = "removeNode('circle_1')",
+            rawResult = """{"jujuba":1,"ok":false,"error":"SOMETHING_NEW"}""",
         )
 
         assertEquals(
@@ -68,14 +71,15 @@ class CommandResultReportingTest {
     }
 
     @Test
-    fun reportCommandResult_jsonEncodedStringResult_unwrapsTheAndroidEncoding() {
+    fun report_jsonEncodedStringResult_unwrapsTheAndroidEncoding() {
         val forwarded = mutableListOf<CommandResult>()
 
-        val result = reportCommandResult(
-            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = "\"{\\\"jujuba\\\":1,\\\"ok\\\":true,\\\"id\\\":\\\"circle_1\\\"}\"",
+        val result = CommandResultReporting(
             isActive = true,
             onCommandResult = { forwarded += it },
+        ).report(
+            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
+            rawResult = "\"{\\\"jujuba\\\":1,\\\"ok\\\":true,\\\"id\\\":\\\"circle_1\\\"}\"",
         )
 
         assertEquals(CommandResult.Success(id = "circle_1"), result)
@@ -83,14 +87,15 @@ class CommandResultReportingTest {
     }
 
     @Test
-    fun reportCommandResult_disposedComposable_parsesButDoesNotForward() {
+    fun report_disposedComposable_parsesButDoesNotForward() {
         val forwarded = mutableListOf<CommandResult>()
 
-        val result = reportCommandResult(
-            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
+        val result = CommandResultReporting(
             isActive = false,
             onCommandResult = { forwarded += it },
+        ).report(
+            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
+            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
         )
 
         assertEquals(CommandResult.Success(id = "circle_1"), result)
@@ -98,14 +103,15 @@ class CommandResultReportingTest {
     }
 
     @Test
-    fun reportCommandResult_valueThatIsNotAResult_doesNotForward() {
+    fun report_valueThatIsNotAResult_doesNotForward() {
         val forwarded = mutableListOf<CommandResult>()
 
-        val result = reportCommandResult(
-            jsCommand = "JSON.stringify({custom: true})",
-            rawResult = """{"ok":true,"id":"phantom"}""",
+        val result = CommandResultReporting(
             isActive = true,
             onCommandResult = { forwarded += it },
+        ).report(
+            jsCommand = "JSON.stringify({custom: true})",
+            rawResult = """{"ok":true,"id":"phantom"}""",
         )
 
         assertNull(result)
@@ -113,24 +119,26 @@ class CommandResultReportingTest {
     }
 
     @Test
-    fun reportCommandResult_nullRawResult_doesNotForward() {
+    fun report_nullRawResult_doesNotForward() {
         assertNull(
-            reportCommandResult(
-                jsCommand = "removeNode('circle_1')",
-                rawResult = null,
+            CommandResultReporting(
                 isActive = true,
                 onCommandResult = { error("the callback must not run") },
+            ).report(
+                jsCommand = "removeNode('circle_1')",
+                rawResult = null,
             )
         )
     }
 
     @Test
-    fun reportCommandResult_noCallback_doesNotThrow() {
-        val result = reportCommandResult(
-            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
-            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
+    fun report_noCallback_doesNotThrow() {
+        val result = CommandResultReporting(
             isActive = true,
             onCommandResult = null,
+        ).report(
+            jsCommand = "updateBackgroundColor('circle_1', '#00ff00')",
+            rawResult = """{"jujuba":1,"ok":true,"id":"circle_1"}""",
         )
 
         assertEquals(CommandResult.Success(id = "circle_1"), result)

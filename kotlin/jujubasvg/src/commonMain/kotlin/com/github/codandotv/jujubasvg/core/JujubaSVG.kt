@@ -141,12 +141,14 @@ fun JujubaSVG(
                     jsBridge.webView?.evaluateJavaScript(jsCommand) { rawResult ->
                         // The callback is remembered once, so both values are
                         // read here, when the result arrives: the latest lambda
-                        // from its state, and the disposal flag.
-                        reportCommandResult(
-                            jsCommand = jsCommand,
-                            rawResult = rawResult,
+                        // from its state, and the disposal flag. The reporter is
+                        // built per result for the same reason.
+                        CommandResultReporting(
                             isActive = isActive,
                             onCommandResult = currentOnCommandResult.value,
+                        ).report(
+                            jsCommand = jsCommand,
+                            rawResult = rawResult,
                         )
                     }
                 }
