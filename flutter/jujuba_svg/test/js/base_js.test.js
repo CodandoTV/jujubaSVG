@@ -8,16 +8,21 @@ const scriptPath = path.join(__dirname, '..', '..', 'js', 'base_js.js')
 const source = fs.readFileSync(scriptPath, 'utf8')
 
 function createElement (tagName) {
-  return {
+  const element = {
     tagName,
     style: {},
     attributes: {},
+    namespacedAttributes: [],
     children: [],
     parentNode: null,
     removed: false,
-    innerHTML: '',
+    innerHTMLWrites: 0,
+    setAttribute (name, value) {
+      this.attributes[name] = String(value)
+    },
     setAttributeNS (namespace, name, value) {
-      this.attributes[name] = value
+      this.attributes[name] = String(value)
+      this.namespacedAttributes.push({ namespace, name, value: String(value) })
     },
     appendChild (child) {
       child.parentNode = this
@@ -27,6 +32,19 @@ function createElement (tagName) {
       this.removed = true
     }
   }
+
+  // A real innerHTML reassignment rebuilds every child, so let tests detect it
+  // instead of silently succeeding like a plain property would.
+  Object.defineProperty(element, 'innerHTML', {
+    get () {
+      return ''
+    },
+    set () {
+      this.innerHTMLWrites += 1
+    }
+  })
+
+  return element
 }
 
 // Builds the smallest document base_js.js needs: a body, an optional root <svg>
@@ -36,6 +54,7 @@ function createPage ({ rootSvg = true, nodes = {} } = {}) {
   const root = createElement('svg')
   root.getElementById = (elementId) => nodes[elementId] || null
 
+  const created = []
   const listeners = {}
   const document = {
     svgLookups: 0,
@@ -45,17 +64,20 @@ function createPage ({ rootSvg = true, nodes = {} } = {}) {
       return tagName === 'svg' && rootSvg ? [root] : []
     },
     getElementById (elementId) {
-      return nodes[elementId] || null
+      if (nodes[elementId]) return nodes[elementId]
+      return created.find((element) => element.attributes.id === elementId) || null
     },
     createElementNS (namespace, tagName) {
-      return createElement(tagName)
+      const element = createElement(tagName)
+      created.push(element)
+      return element
     },
     addEventListener (event, listener) {
       listeners[event] = listener
     }
   }
 
-  return { document, root, body, nodes, listeners }
+  return { document, root, body, nodes, listeners, created }
 }
 
 function loadBaseJS (page) {
