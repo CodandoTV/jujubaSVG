@@ -713,7 +713,7 @@
 <p>The failure reasons are <code>nodeNotFound</code> (there is no element with that id), <code>svgNotFound</code> (the document has no root <code>&lt;svg&gt;</code>) and <code>unknown</code> (a newer error code, still available verbatim in <code>code</code>).</p>
 <div class="admonition note">
 <p class="admonition-title">CustomCommand results are not reported</p>
-<p>A <code>CustomCommand</code> runs verbatim, and its return value is not a jujubaSVG result, so <code>onCommandResult</code> does not report it.</p>
+<p>A <code>CustomCommand</code> runs verbatim, and its return value is not a jujubaSVG result, so <code>onCommandResult</code> does not report it. Every jujubaSVG result carries a <code>jujuba</code> discriminator (<code>{"jujuba":1,"ok":true,...}</code>), and a payload without it is ignored, so a custom value cannot be mistaken for a command result.</p>
 </div>
 <p>The root <code>&lt;svg&gt;</code> is resolved once when the document loads and reused by every command, so documents with nested <code>&lt;svg&gt;</code> elements keep working without a lookup per command.</p>
 <h2 id="custom-command">Custom command<a class="headerlink" href="#custom-command" title="Permanent link">&para;</a></h2>
