@@ -406,6 +406,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3. Declare the Widget to render the SVG">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#loading-and-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Loading and errors
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -569,6 +586,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3. Declare the Widget to render the SVG">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#loading-and-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Loading and errors
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -661,6 +695,37 @@
 <ul>
 <li><code>svgText</code> should contain all content of your SVG file.</li>
 </ul>
+<h3 id="loading-and-errors">Loading and errors<a class="headerlink" href="#loading-and-errors" title="Permanent link">&para;</a></h3>
+<p>The WebView needs a moment before the SVG is rendered. Use <code>onPageReady</code> to
+replace a loading indicator once the SVG can receive commands, and <code>onPageError</code>
+to react when it cannot be loaded:</p>
+<div class="highlight"><pre><span></span><code><span class="n">JujubaSVGWidget</span><span class="p">(</span>
+<span class="w">  </span><span class="nl">key:</span><span class="w"> </span><span class="n">ValueKey</span><span class="p">(</span><span class="n">_renderAttempt</span><span class="p">),</span>
+<span class="w">  </span><span class="nl">commander:</span><span class="w"> </span><span class="n">commander</span><span class="p">,</span>
+<span class="w">  </span><span class="nl">svgText:</span><span class="w"> </span><span class="n">svgText</span><span class="p">,</span>
+<span class="w">  </span><span class="nl">onElementClick:</span><span class="w"> </span><span class="p">(</span><span class="n">nodeInfo</span><span class="p">)</span><span class="w"> </span><span class="p">{},</span>
+<span class="w">  </span><span class="nl">onPageReady:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">setState</span><span class="p">(()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">_isLoading</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">),</span>
+<span class="w">  </span><span class="nl">onPageError:</span><span class="w"> </span><span class="p">(</span><span class="n">failure</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">setState</span><span class="p">(()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">_isLoading</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">    </span><span class="n">_renderFailure</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">failure</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}),</span>
+<span class="p">);</span>
+</code></pre></div>
+<p>jujubaSVG loads the document again when it never reports readiness, so a cold
+start that fails once usually recovers without the app noticing. When the retry
+also fails, <code>onPageError</code> receives a <code>PageLoadFailure</code> whose <code>reason</code> is
+<code>loadFailed</code> (the bridge script or the WebView rejected the document) or
+<code>timedOut</code> (the document never reported readiness), plus the underlying <code>error</code>.</p>
+<p>To retry, remount the widget with a new <code>Key</code>: that recreates the WebView
+controller as well as the document, which is what recovers a stuck WebView.</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="n">_retryRender</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">setState</span><span class="p">(()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">_renderFailure</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="n">_isLoading</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">    </span><span class="n">_renderAttempt</span><span class="o">++</span><span class="p">;</span><span class="w"> </span><span class="c1">// passed to JujubaSVGWidget(key: ValueKey(_renderAttempt))</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="p">}</span>
+</code></pre></div>
 <h2 id="4-dispose-the-commander">4. Dispose the Commander<a class="headerlink" href="#4-dispose-the-commander" title="Permanent link">&para;</a></h2>
 <p>The commander owns the stream it exposes, so dispose it from <code>State.dispose</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="nd">@override</span>
