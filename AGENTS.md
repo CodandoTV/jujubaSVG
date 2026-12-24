@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**JujubaSVG** is a dual-platform library for handling SVG files in Kotlin Multiplatform (Compose Multiplatform) and Flutter applications. It enables granular manipulation of SVG elements — access any element by ID to modify properties like background color, stroke, and other attributes. This file is the **single source of truth** for OpenCode sessions in this repository.
+**JujubaSVG** is a dual-platform library for handling SVG files in Kotlin Multiplatform (Compose Multiplatform) and Flutter applications. It enables granular manipulation of SVG elements — access any element by ID to modify properties like background color, stroke, and other attributes. This file is the **single source of truth** for AI coding assistant sessions in this repository.
 
 | Property | Value |
 |----------|-------|
@@ -19,7 +19,7 @@
 
 ```
 jujubaSVG/
-├── .opencode/skills/        # OpenCode skills — auto-discovered from this path
+├── .agents/skills/          # Reusable agent skills
 ├── ai/instructions/         # Platform conventions: kotlin.md, flutter.md
 ├── kotlin/
 │   ├── build-logic/         # Convention plugins (included build)
@@ -33,8 +33,7 @@ jujubaSVG/
 │   ├── jujuba_svg/          # 📦 Flutter package — public API (lib/{core,model,util}, js/, example/)
 │   └── sample/              # Flutter sample app
 ├── docs/                    # Zensical documentation source (nav in mkdocs.yml)
-├── scripts/detektcheck.sh
-└── opencode.json            # OpenCode config
+└── scripts/detektcheck.sh
 ```
 
 ---
@@ -98,7 +97,7 @@ Load the appropriate instruction file based on what you are modifying:
 
 ## Available Skills
 
-Before starting any task, list `.opencode/skills/`, identify which covers the task, then read `.opencode/skills/<name>/SKILL.md` in full before proceeding.
+Before starting any task, list `.agents/skills/`, identify which covers the task, then read `.agents/skills/<name>/SKILL.md` in full before proceeding.
 
 | Skill | When to use |
 |-------|-------------|
