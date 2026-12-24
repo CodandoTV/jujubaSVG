@@ -105,8 +105,6 @@ Before starting any task, list `.agents/skills/`, identify which covers the task
 | `generate-tests` | Write new tests following conventions |
 | `minimum-requirements` | Determine/update consumption requirements |
 | `trigger-release` | Trigger a Kotlin or Flutter release with version bump, changelog, and tag |
-| `validate-architecture` | Verify module dependency rules |
-| `open-pr` | Compare branch vs main and open a pull request via gh CLI |
 
 ---
 
